@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Sparkles } from 'lucide-react';
 import { useUniverseStore } from '../../../store/useUniverseStore';
-import { loadMemoryMeta } from '../../../utils/photoVault';
+import { loadAllMemoryMeta } from '../../../utils/photoVault';
 import { ProtectedPhoto } from '../ProtectedPhoto';
 import type { MemoryMeta } from '../../../types/memory';
 
@@ -11,30 +11,36 @@ export function MemoriesSection() {
   const setActiveSection = useUniverseStore((s) => s.setActiveSection);
   const setSelectedMemory = useUniverseStore((s) => s.setSelectedMemory);
   const focusStar = useUniverseStore((s) => s.focusStar);
-  const [metaById, setMetaById] = useState<Record<string, MemoryMeta | null>>({});
+  const [metaById, setMetaById] = useState<Record<string, MemoryMeta>>({});
 
   useEffect(() => {
     let cancelled = false;
-    memories.forEach((mem) => {
-      if (!mem.metaCipherHex || !mem.metaIvHex) return;
-      void loadMemoryMeta(mem).then((meta) => {
-        if (!cancelled && meta) {
-          setMetaById((prev) => ({ ...prev, [mem.id]: meta }));
-        }
-      });
+    void loadAllMemoryMeta(memories).then((loaded) => {
+      if (!cancelled) {
+        setMetaById(loaded);
+      }
     });
     return () => {
       cancelled = true;
     };
   }, [memories]);
 
+  const viewedSet = new Set(viewedMemoryIds);
+
   return (
     <div className="section-content">
       <div className="section-eyebrow">
         <Image size={14} />
-        <span>Memories</span>
+        <span>Memories{memories.length > 0 ? ` · ${memories.length}` : ''}</span>
       </div>
-      <h2 className="section-title">Наши звёздные воспоминания</h2>
+      <div className="section-head-row">
+        <h2 className="section-title">Наши звёздные воспоминания</h2>
+        {memories.length > 0 && (
+          <span className="section-count-pill">
+            Открыто {viewedMemoryIds.length} / {memories.length}
+          </span>
+        )}
+      </div>
       {memories.length === 0 ? (
         <p className="section-empty">
           Добавьте фотографии в папку <code>public/images/memories/</code>, чтобы на небе появились
@@ -44,7 +50,7 @@ export function MemoriesSection() {
         <div className="memories-grid">
           {memories.map((mem, idx) => {
             const meta = metaById[mem.id];
-            const isViewed = viewedMemoryIds.includes(mem.id);
+            const isViewed = viewedSet.has(mem.id);
             return (
               <div
                 key={mem.id}
@@ -59,7 +65,7 @@ export function MemoriesSection() {
                     setSelectedMemory(mem.id);
                   }}
                 >
-                  <ProtectedPhoto memory={mem} fit="cover" />
+                  <ProtectedPhoto memory={mem} fit="cover" lazy />
                   {(meta?.title || meta?.date) && (
                     <div className="memories-grid__caption">
                       {meta?.date && <span className="memories-grid__date">{meta.date}</span>}

@@ -65,18 +65,20 @@ export function SectionDrawer() {
           <X size={18} strokeWidth={1.6} />
         </button>
 
-        {activeSection === 'memories' && <MemoriesSection />}
-        {activeSection === 'letter' && <LetterSection />}
+        <div className="section-panel__scroll">
+          {activeSection === 'memories' && <MemoriesSection />}
+          {activeSection === 'letter' && <LetterSection />}
 
-        <div className="section-footer">
-          <button
-            type="button"
-            className="section-back-btn"
-            onClick={requestClose}
-          >
-            <Home size={14} />
-            <span>Вернуться к небу</span>
-          </button>
+          <div className="section-footer">
+            <button
+              type="button"
+              className="section-back-btn"
+              onClick={requestClose}
+            >
+              <Home size={14} />
+              <span>Вернуться к небу</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

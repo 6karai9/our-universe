@@ -134,12 +134,20 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   },
 
   focusStar: (id) => {
-    const mem = get().memories.find((m) => m.id === id);
+    const { memories, isMobile } = get();
+    const mem = memories.find((m) => m.id === id);
     if (!mem) return;
+    const dist = Math.max(4, (isMobile ? 9.4 : 8.2) - mem.position.z);
+    const tanX = mem.position.x / dist;
+    const tanY = (mem.position.y - 1.05) / dist;
+    if (isMobile) {
+      motionState.pointer.x = 0;
+      motionState.pointer.y = 0;
+    }
     motionState.focusTarget.active = true;
-    motionState.focusTarget.x = THREE.MathUtils.clamp(mem.position.x / 7, -1, 1);
-    motionState.focusTarget.y = THREE.MathUtils.clamp((mem.position.y - 2.6) / 3, -1, 1);
-    motionState.focusTarget.lockUntil = performance.now() + 1100;
+    motionState.focusTarget.x = THREE.MathUtils.clamp(tanX / 0.56, -1.2, 1.2);
+    motionState.focusTarget.y = THREE.MathUtils.clamp((tanY - 0.16) / 0.22, -1, 1);
+    motionState.focusTarget.lockUntil = performance.now() + 1400;
     soundEngine.playSfx('click');
     set({
       activeSection: 'universe',

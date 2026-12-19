@@ -148,7 +148,9 @@ function memoriesVaultPlugin(): Plugin {
     shareB[i] = buildKey[i] ^ shareA[i];
   }
 
-  const encryptedCache = new Map<string, { mtimeMs: number; payload: Buffer }>();
+  const encryptedCache = new Map<string, { mtimeMs: number; payload: Buffer | null }>();
+  let recordsCache: VaultRecord[] | null = null;
+  let recordByVaultFile = new Map<string, VaultRecord>();
 
   const readMetadataMap = (): Map<string, RawMemoryMetadata> => {
     const byFile = new Map<string, RawMemoryMetadata>();
@@ -169,18 +171,55 @@ function memoriesVaultPlugin(): Plugin {
   };
 
   const buildVaultRecords = (): VaultRecord[] => {
+    if (recordsCache) {
+      return recordsCache;
+    }
     if (!fs.existsSync(memoriesDir)) {
-      return [];
+      recordsCache = [];
+      recordByVaultFile = new Map();
+      return recordsCache;
     }
     const files = fs
       .readdirSync(memoriesDir, { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
       .filter((name) => IMAGE_EXTENSIONS.has(path.extname(name).toLowerCase()))
+      .filter((name) => {
+        try {
+          const stat = fs.statSync(path.join(memoriesDir, name));
+          if (stat.size === 0) {
+            console.warn(`[memories-vault] Skipping empty file: ${name}`);
+            return false;
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      })
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     const metaMap = readMetadataMap();
-    return files.map((filename, index) => {
+    const usedIds = new Set<string>();
+
+    // Pre-claim explicit IDs so auto-generated IDs never collide when 50-100+ files sort ahead
+    const assignedIds: string[] = new Array(files.length);
+    files.forEach((filename, idx) => {
+      const rawId = metaMap.get(filename.toLowerCase())?.id;
+      if (typeof rawId === 'string' && rawId.trim()) {
+        const base = rawId.trim();
+        let unique = base;
+        let suffix = 2;
+        while (usedIds.has(unique)) {
+          unique = `${base}-${suffix}`;
+          suffix += 1;
+        }
+        usedIds.add(unique);
+        assignedIds[idx] = unique;
+      }
+    });
+
+    let autoCounter = 1;
+    const built = files.map((filename, index) => {
       const meta = metaMap.get(filename.toLowerCase());
       const hmacName = crypto
         .createHmac('sha256', buildSalt)
@@ -193,10 +232,15 @@ function memoriesVaultPlugin(): Plugin {
         .digest()
         .subarray(0, 12);
 
-      const safeId =
-        typeof meta?.id === 'string' && meta.id.trim()
-          ? meta.id.trim()
-          : `memory-${String(index + 1).padStart(3, '0')}`;
+      let safeId = assignedIds[index];
+      if (!safeId) {
+        while (usedIds.has(`memory-${String(autoCounter).padStart(3, '0')}`)) {
+          autoCounter += 1;
+        }
+        safeId = `memory-${String(autoCounter).padStart(3, '0')}`;
+        usedIds.add(safeId);
+        autoCounter += 1;
+      }
 
       const title = sanitizeTextField(meta?.title, 120);
       const date = sanitizeTextField(meta?.date, 80);
@@ -238,27 +282,73 @@ function memoriesVaultPlugin(): Plugin {
         glowColor: sanitizeGlowColor(meta?.glowColor),
       };
     });
+
+    recordsCache = built;
+    recordByVaultFile = new Map(built.map((r) => [r.vaultFile, r]));
+    return built;
   };
 
-  const encryptPhotoBuffer = async (record: VaultRecord): Promise<Buffer> => {
-    const stat = fs.statSync(record.sourcePath);
+  const encryptPhotoBuffer = async (record: VaultRecord): Promise<Buffer | null> => {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(record.sourcePath);
+    } catch {
+      return null;
+    }
     const cached = encryptedCache.get(record.sourcePath);
     if (cached && cached.mtimeMs === stat.mtimeMs) {
       return cached.payload;
     }
 
-    // Re-encode to clean WebP without calling withMetadata() so EXIF/GPS/XMP/IPTC are stripped
-    // and SVG inputs are safely rasterized before encryption.
-    const cleanWebp = await sharp(record.sourcePath)
-      .rotate()
-      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
-      .webp({ quality: 90 })
-      .toBuffer();
+    try {
+      // Re-encode to clean WebP without calling withMetadata() so EXIF/GPS/XMP/IPTC are stripped
+      // and SVG inputs are safely rasterized before encryption.
+      const cleanWebp = await sharp(record.sourcePath)
+        .rotate()
+        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 90 })
+        .toBuffer();
 
-    const cipher = crypto.createCipheriv('aes-256-gcm', buildKey, record.iv);
-    const encrypted = Buffer.concat([cipher.update(cleanWebp), cipher.final(), cipher.getAuthTag()]);
-    encryptedCache.set(record.sourcePath, { mtimeMs: stat.mtimeMs, payload: encrypted });
-    return encrypted;
+      const cipher = crypto.createCipheriv('aes-256-gcm', buildKey, record.iv);
+      const encrypted = Buffer.concat([
+        cipher.update(cleanWebp),
+        cipher.final(),
+        cipher.getAuthTag(),
+      ]);
+      encryptedCache.set(record.sourcePath, { mtimeMs: stat.mtimeMs, payload: encrypted });
+      return encrypted;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      console.warn(
+        `[memories-vault] Skipping unreadable/corrupted image "${path.basename(record.sourcePath)}": ${reason}`,
+      );
+      encryptedCache.set(record.sourcePath, { mtimeMs: stat.mtimeMs, payload: null });
+      return null;
+    }
+  };
+
+  const resolveValidRecords = async (): Promise<{ record: VaultRecord; payload: Buffer }[]> => {
+    const records = buildVaultRecords();
+    const results: ({ record: VaultRecord; payload: Buffer } | null)[] = new Array(records.length).fill(null);
+    const concurrency = 6;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < records.length) {
+        const idx = cursor;
+        cursor += 1;
+        const record = records[idx];
+        const payload = await encryptPhotoBuffer(record);
+        if (payload) {
+          results[idx] = { record, payload };
+        }
+      }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, records.length) }, () => worker()),
+    );
+    return results.filter((item): item is { record: VaultRecord; payload: Buffer } => item !== null);
   };
 
   return {
@@ -269,19 +359,21 @@ function memoriesVaultPlugin(): Plugin {
       }
       return undefined;
     },
-    load(id) {
+    async load(id) {
       if (id !== resolvedVirtualId) return undefined;
-      const records = buildVaultRecords();
-      const entries = records.map(
+      const valid = await resolveValidRecords();
+      const entries = valid.map(
         ({
-          id: entryId,
-          vaultFile,
-          ivHex,
-          metaCipherHex,
-          metaIvHex,
-          position,
-          size,
-          glowColor,
+          record: {
+            id: entryId,
+            vaultFile,
+            ivHex,
+            metaCipherHex,
+            metaIvHex,
+            position,
+            size,
+            glowColor,
+          },
         }) => ({
           id: entryId,
           vaultFile,
@@ -308,6 +400,7 @@ function memoriesVaultPlugin(): Plugin {
       const invalidate = (filePath: string) => {
         const normalized = path.resolve(filePath);
         if (isWithinDir(normalized, memoriesDir) || normalized === path.resolve(metadataPath)) {
+          recordsCache = null;
           encryptedCache.delete(normalized);
           const mod = server.moduleGraph.getModuleById(resolvedVirtualId);
           if (mod) {
@@ -339,7 +432,8 @@ function memoriesVaultPlugin(): Plugin {
         }
 
         const requestedFile = decodeURIComponent(pathname.slice(idx + vaultPrefix.length));
-        const record = buildVaultRecords().find((r) => r.vaultFile === requestedFile);
+        buildVaultRecords();
+        const record = recordByVaultFile.get(requestedFile);
         if (!record) {
           res.statusCode = 404;
           res.end('Not found');
@@ -348,6 +442,11 @@ function memoriesVaultPlugin(): Plugin {
 
         try {
           const payload = await encryptPhotoBuffer(record);
+          if (!payload) {
+            res.statusCode = 404;
+            res.end('Unreadable image');
+            return;
+          }
           res.statusCode = 200;
           res.setHeader('Content-Type', 'application/octet-stream');
           res.setHeader('Cache-Control', 'no-store');
@@ -359,9 +458,8 @@ function memoriesVaultPlugin(): Plugin {
       });
     },
     async generateBundle() {
-      const records = buildVaultRecords();
-      for (const record of records) {
-        const payload = await encryptPhotoBuffer(record);
+      const valid = await resolveValidRecords();
+      for (const { record, payload } of valid) {
         this.emitFile({
           type: 'asset',
           fileName: `assets/vault/${record.vaultFile}`,

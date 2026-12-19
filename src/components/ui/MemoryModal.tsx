@@ -119,6 +119,7 @@ export function MemoryModal() {
           <ProtectedPhoto
             memory={memory}
             fit="contain"
+            compactModal={hasStory}
             className="memory-modal__img"
           />
           {memories.length > 1 && (

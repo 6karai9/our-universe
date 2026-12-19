@@ -44,6 +44,15 @@ canvas,
     linear-gradient(135deg, rgba(255, 214, 181, 0.01) 0%, rgba(16, 26, 56, 0.015) 100%);
 }
 
+.protected-photo__fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 245, 248, 0.42);
+  background: rgba(13, 21, 48, 0.85);
+}
+
 /* ==================== PRIVACY SHIELD OVERLAY ==================== */
 .privacy-shield {
   display: none;

@@ -1,30 +1,49 @@
 export const memoryStarVertexShader = /* glsl */ `
+  attribute vec3 aColor;
+  attribute vec2 aTwinkle;
+  attribute vec3 aState;
+
   varying vec2 vUv;
+  varying vec3 vColor;
+  varying vec2 vTwinkle;
+  varying vec3 vState;
 
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vColor = aColor;
+    vTwinkle = aTwinkle;
+    vState = aState;
+
+    #ifdef USE_INSTANCING
+      vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    #else
+      vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+    #endif
+    gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
 export const memoryStarFragmentShader = /* glsl */ `
   uniform float uTime;
-  uniform float uTwinkleSpeed;
-  uniform float uTwinklePhase;
-  uniform float uHover;
-  uniform float uVisited;
-  uniform float uAppear;
-  uniform vec3 uColor;
 
   varying vec2 vUv;
+  varying vec3 vColor;
+  varying vec2 vTwinkle;
+  varying vec3 vState;
 
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
     float r = length(p);
 
-    float waveA = sin(uTime * uTwinkleSpeed + uTwinklePhase);
-    float waveB = sin(uTime * (uTwinkleSpeed * 1.73) + uTwinklePhase * 2.1);
-    float waveC = cos(uTime * (uTwinkleSpeed * 0.61) + uTwinklePhase * 0.9);
+    float twinkleSpeed = vTwinkle.x;
+    float twinklePhase = vTwinkle.y;
+    float uHover = vState.x;
+    float uVisited = vState.y;
+    float uAppear = vState.z;
+
+    float waveA = sin(uTime * twinkleSpeed + twinklePhase);
+    float waveB = sin(uTime * (twinkleSpeed * 1.73) + twinklePhase * 2.1);
+    float waveC = cos(uTime * (twinkleSpeed * 0.61) + twinklePhase * 0.9);
     float shimmer = 0.74 + 0.26 * (waveA * 0.48 + waveB * 0.34 + waveC * 0.18);
     float boost = mix(1.0, 1.58, uHover);
 
@@ -61,11 +80,33 @@ export const memoryStarFragmentShader = /* glsl */ `
     vec3 roseLavender = vec3(0.95, 0.72, 0.92);
     vec3 champagneGold = vec3(1.0, 0.84, 0.71);
 
-    vec3 corona = mix(roseLavender, uColor, exp(-r * 2.6));
+    vec3 corona = mix(roseLavender, vColor, exp(-r * 2.6));
     vec3 color = mix(corona, pearlWhite, clamp(core * 0.55 + spikes * 0.35, 0.0, 1.0));
     color = mix(color, champagneGold, clamp(visitedRing * 1.4, 0.0, 0.8));
 
     float alpha = clamp(totalIntensity, 0.0, 1.0);
     gl_FragColor = vec4(color * totalIntensity, alpha);
+  }
+`;
+
+export const sparkDiamondVertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+export const sparkDiamondFragmentShader = /* glsl */ `
+  uniform float uOpacity;
+  varying vec2 vUv;
+  void main() {
+    vec2 p = (vUv - 0.5) * 2.0;
+    float r = length(p);
+    float core = exp(-r * r * 18.0) * 1.9;
+    float rays = exp(-abs(p.x) * 8.0) * exp(-abs(p.y) * 2.6)
+               + exp(-abs(p.y) * 8.0) * exp(-abs(p.x) * 2.6);
+    float a = (core + rays * 0.75) * smoothstep(1.0, 0.65, r) * uOpacity;
+    gl_FragColor = vec4(vec3(1.35, 1.25, 1.30) * a, clamp(a, 0.0, 1.0));
   }
 `;

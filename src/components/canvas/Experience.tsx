@@ -105,10 +105,12 @@ function CameraController() {
       _desiredLook.set(0, 1.0, -10);
     } else {
       const { focusTarget } = motionState;
-      const biasX = focusTarget.active ? focusTarget.x * 0.55 : 0;
-      const biasY = focusTarget.active ? focusTarget.y * 0.32 : 0;
-      const px = pointer.x * (isMobile ? 0.1 : 0.24) + biasX;
-      const py = 1.05 + pointer.y * (isMobile ? 0.06 : 0.14) - scrollOffset * 0.35 + biasY;
+      const mobilePanLookX = isMobile ? pointer.x * 7.5 : pointer.x * 0.28;
+      const biasCamX = focusTarget.active ? focusTarget.x * 1.3 : 0;
+      const biasLookX = focusTarget.active ? focusTarget.x * 10.4 : 0;
+      const biasY = focusTarget.active ? focusTarget.y * 0.42 : 0;
+      const px = pointer.x * (isMobile ? 0.85 : 0.24) + biasCamX;
+      const py = 1.05 + pointer.y * (isMobile ? 0.08 : 0.14) - scrollOffset * 0.35 + biasY;
       camera.position.x = THREE.MathUtils.damp(camera.position.x, px, 2.8, dt);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, py, 2.8, dt);
       camera.position.z = THREE.MathUtils.damp(
@@ -117,7 +119,11 @@ function CameraController() {
         2.8,
         dt,
       );
-      _desiredLook.set(px * 0.2 + biasX * 0.85, 0.95 - scrollOffset * 0.25 + biasY * 0.65, -14);
+      _desiredLook.set(
+        THREE.MathUtils.clamp(mobilePanLookX + biasLookX, -13.5, 13.5),
+        0.95 - scrollOffset * 0.25 + biasY * 0.85,
+        -14,
+      );
     }
 
     lookAtCurrent.current.x = THREE.MathUtils.damp(
@@ -190,9 +196,9 @@ export function Experience() {
           motionState.focusTarget.active = false;
         }
         motionState.pointer.x = THREE.MathUtils.clamp(
-          motionState.pointer.x - dx * 2.4,
-          -1.25,
-          1.25,
+          motionState.pointer.x - dx * 2.6,
+          -1.55,
+          1.55,
         );
         motionState.pointer.y = THREE.MathUtils.clamp(
           motionState.pointer.y + dy * 1.6,
