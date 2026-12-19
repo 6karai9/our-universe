@@ -23,8 +23,6 @@ export function WelcomeOverlay() {
       }}
       aria-label="Нажмите, чтобы войти в Our Universe"
     >
-      <div className="welcome-brand">OUR UNIVERSE</div>
-
       <div className="welcome-cta">
         <span className="welcome-line" />
         <p className="welcome-text">Нажмите, чтобы войти</p>

@@ -5,7 +5,7 @@ import {
   Image,
   Menu,
   Mouse,
-  Sparkles,
+  Star,
   Volume2,
   VolumeX,
   X,
@@ -17,7 +17,7 @@ const NAV_ITEMS: { id: ActiveSection; label: string; Icon: typeof Home }[] = [
   { id: 'universe', label: 'Our Universe', Icon: Home },
   { id: 'letter', label: 'Love Letter', Icon: Heart },
   { id: 'memories', label: 'Memories', Icon: Image },
-  { id: 'timeline', label: 'Special Moments', Icon: Sparkles },
+  { id: 'timeline', label: 'Special Moments', Icon: Star },
 ];
 
 export function Navigation() {
@@ -34,16 +34,8 @@ export function Navigation() {
 
   return (
     <>
-      {/* Top bar: brand & audio / menu controls */}
+      {/* Top-right borderless sound & menu controls matching Reference 1 */}
       <header className="top-bar">
-        <button
-          type="button"
-          className="brand-title"
-          onClick={() => setActiveSection('universe')}
-        >
-          OUR UNIVERSE
-        </button>
-
         <div className="top-controls">
           <button
             type="button"
@@ -52,7 +44,7 @@ export function Navigation() {
             aria-label={soundEnabled ? 'Выключить звук' : 'Включить звук'}
             title={soundEnabled ? 'Выключить звук' : 'Включить эмбиент-звук'}
           >
-            {soundEnabled ? <Volume2 size={18} strokeWidth={1.5} /> : <VolumeX size={18} strokeWidth={1.5} />}
+            {soundEnabled ? <Volume2 size={20} strokeWidth={1.5} /> : <VolumeX size={20} strokeWidth={1.5} />}
           </button>
 
           <button
@@ -61,7 +53,7 @@ export function Navigation() {
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Меню разделов"
           >
-            {menuOpen ? <X size={18} strokeWidth={1.5} /> : <Menu size={18} strokeWidth={1.5} />}
+            {menuOpen ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
           </button>
         </div>
       </header>
@@ -69,6 +61,7 @@ export function Navigation() {
       {/* Compact menu dropdown */}
       {menuOpen && (
         <nav className="compact-menu" aria-label="Разделы сайта">
+          <div className="compact-menu__brand">OUR UNIVERSE</div>
           {NAV_ITEMS.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -86,7 +79,7 @@ export function Navigation() {
         </nav>
       )}
 
-      {/* Left vertical floating icon dock matching reference */}
+      {/* Left vertical floating icon dock matching Reference 1 */}
       <aside className="side-dock" aria-label="Навигация">
         <span className="side-dock__line" />
         {NAV_ITEMS.map(({ id, label, Icon }) => (
@@ -98,16 +91,16 @@ export function Navigation() {
             title={label}
             aria-label={label}
           >
-            <Icon size={17} strokeWidth={1.5} />
+            <Icon size={18} strokeWidth={1.5} />
           </button>
         ))}
       </aside>
 
-      {/* Bottom subtle scroll/parallax hint */}
+      {/* Bottom subtle mouse scroll hint */}
       {activeSection === 'universe' && (
         <div className="bottom-hint" aria-hidden="true">
-          <Mouse size={16} strokeWidth={1.4} />
-          <ChevronDown size={13} strokeWidth={1.5} className="bottom-hint__chevron" />
+          <Mouse size={18} strokeWidth={1.4} />
+          <ChevronDown size={14} strokeWidth={1.5} className="bottom-hint__chevron" />
         </div>
       )}
     </>

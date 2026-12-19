@@ -8,12 +8,12 @@ export function PostProcessing() {
   return (
     <EffectComposer multisampling={isMobile ? 0 : 2}>
       <Bloom
-        intensity={sceneState === 'welcome' ? 0.85 : 0.72}
-        luminanceThreshold={0.42}
-        luminanceSmoothing={0.85}
+        intensity={sceneState === 'welcome' ? 0.45 : 0.38}
+        luminanceThreshold={0.76}
+        luminanceSmoothing={0.65}
         mipmapBlur
       />
-      <Vignette eskil={false} offset={0.18} darkness={0.42} />
+      <Vignette eskil={false} offset={0.2} darkness={0.34} />
     </EffectComposer>
   );
 }

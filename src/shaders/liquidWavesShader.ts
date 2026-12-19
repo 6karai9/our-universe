@@ -3,98 +3,88 @@ export const liquidWavesVertexShader = /* glsl */ `
   uniform vec2 uPointer;
 
   varying vec2 vUv;
-  varying vec3 vWorldPos;
-  varying vec3 vNormal;
-  varying float vWaveHeight;
-
-  // Smooth 2D simplex-style wave combination
-  float wave(vec2 p, vec2 dir, float freq, float speed, float amp) {
-    return sin(dot(p, dir) * freq + uTime * speed) * amp;
-  }
-
-  float calcHeight(vec2 p) {
-    float h = 0.0;
-    h += wave(p, normalize(vec2(1.0, 0.35)), 0.65, 0.55, 0.48);
-    h += wave(p, normalize(vec2(-0.7, 0.8)), 0.95, 0.42, 0.34);
-    h += wave(p, normalize(vec2(0.3, -1.0)), 1.45, 0.72, 0.20);
-    h += wave(p, normalize(vec2(-0.9, -0.4)), 2.25, 0.85, 0.11);
-    // Gentle pointer swell
-    float dist = length(p - uPointer * vec2(6.0, 3.0));
-    h += sin(dist * 1.4 - uTime * 1.8) * exp(-dist * 0.22) * 0.16;
-    return h;
-  }
 
   void main() {
     vUv = uv;
     vec3 pos = position;
 
-    float h = calcHeight(pos.xz);
-    pos.y += h;
-    vWaveHeight = h;
+    // Only displace the liquid wave region (lower 65% of composition)
+    float waveZone = smoothstep(0.66, 0.05, uv.y);
+    float swell1 = sin(pos.x * 0.55 + uTime * 0.75) * cos(pos.y * 0.65 - uTime * 0.45);
+    float swell2 = sin(pos.x * 1.15 - uTime * 0.9 + pos.y * 0.8);
+    pos.z += (swell1 * 0.24 + swell2 * 0.10) * waveZone;
+    pos.y += (swell1 * 0.06) * waveZone;
 
-    // Finite difference normal
-    float eps = 0.08;
-    float hx = calcHeight(pos.xz + vec2(eps, 0.0));
-    float hz = calcHeight(pos.xz + vec2(0.0, eps));
-    vec3 norm = normalize(vec3(h - hx, eps, h - hz));
-    vNormal = normalize(normalMatrix * norm);
+    // Subtle pointer ripple
+    vec2 pDelta = uv - (uPointer * 0.35 + 0.5);
+    float pDist = length(pDelta);
+    pos.z += sin(pDist * 18.0 - uTime * 3.0) * exp(-pDist * 5.0) * 0.14 * waveZone;
 
-    vec4 worldPosition = modelMatrix * vec4(pos, 1.0);
-    vWorldPos = worldPosition.xyz;
-    gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
   }
 `;
 
 export const liquidWavesFragmentShader = /* glsl */ `
+  uniform sampler2D uTexture;
   uniform float uTime;
   uniform float uOpacity;
-  uniform vec3 uCameraPos;
+  uniform vec2 uPointer;
+  uniform vec2 uParallax;
 
   varying vec2 vUv;
-  varying vec3 vWorldPos;
-  varying vec3 vNormal;
-  varying float vWaveHeight;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
 
   void main() {
-    vec3 N = normalize(vNormal);
-    vec3 V = normalize(uCameraPos - vWorldPos);
+    // Parallax shift subtly moves the plate without exposing edges
+    vec2 uv = vUv;
+    uv = (uv - 0.5) * 0.94 + 0.5;
+    uv += uParallax * vec2(0.018, 0.010);
 
-    // Fresnel for liquid glass / pearl reflections
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+    // Dual-layer liquid glass flow animation strongest across foreground waves
+    float waveMask = smoothstep(0.62, 0.04, vUv.y);
+    float flowA = noise(vUv * vec2(5.5, 4.0) + vec2(uTime * 0.18, -uTime * 0.12));
+    float flowB = noise(vUv * vec2(11.0, 8.5) - vec2(uTime * 0.24, uTime * 0.15));
+    vec2 flowOffset = vec2(
+      sin(vUv.y * 16.0 + uTime * 1.15 + flowA * 3.5) * 0.0055,
+      cos(vUv.x * 12.0 - uTime * 0.95 + flowB * 3.2) * 0.0042
+    ) * waveMask;
 
-    // Romantic palette
-    vec3 deepBlue = vec3(0.063, 0.102, 0.220);      // #101A38
-    vec3 deepNavy = vec3(0.090, 0.149, 0.302);      // #17264D
-    vec3 lavender = vec3(0.725, 0.631, 0.835);      // #B9A1D5
-    vec3 softPink = vec3(0.945, 0.714, 0.816);      // #F1B6D0
-    vec3 champagne = vec3(1.000, 0.839, 0.710);     // #FFD6B5
-    vec3 pearlWhite = vec3(1.000, 0.961, 0.973);    // #FFF5F8
+    // Gentle sky mist drift in upper region
+    float skyMask = smoothstep(0.45, 0.95, vUv.y);
+    flowOffset += vec2(sin(uTime * 0.22 + vUv.y * 3.0) * 0.0018, 0.0) * skyMask;
 
-    // Horizon light direction (centered behind heart)
-    vec3 lightDir = normalize(vec3(0.0, 0.26, -1.0));
-    vec3 H = normalize(lightDir + V);
-    float spec = pow(max(dot(N, H), 0.0), 48.0);
-    float broadGlow = pow(max(dot(N, H), 0.0), 8.0);
+    // Pointer ripple UV warp
+    vec2 pointerUv = uPointer * 0.35 + 0.5;
+    vec2 toPointer = vUv - pointerUv;
+    float pDist = length(toPointer);
+    vec2 rippleOffset = normalize(toPointer + 0.0001) * sin(pDist * 26.0 - uTime * 3.6) * exp(-pDist * 6.5) * 0.004 * waveMask;
 
-    // Subsurface scattering feel on wave crests
-    float crest = smoothstep(-0.25, 0.7, vWaveHeight);
-    vec3 baseColor = mix(deepBlue, deepNavy, smoothstep(0.0, 1.0, vUv.y));
-    baseColor = mix(baseColor, lavender * 0.82, crest * 0.42);
-    baseColor = mix(baseColor, softPink * 0.9, fresnel * 0.55);
+    vec2 sampleUv = clamp(uv + flowOffset + rippleOffset, 0.002, 0.998);
+    vec3 col = texture2D(uTexture, sampleUv).rgb;
 
-    // Horizon warm sun / glow path
-    float centerBeam = exp(-abs(vWorldPos.x) * 0.24) * smoothstep(-4.0, 10.0, -vWorldPos.z);
-    vec3 color = baseColor;
-    color += mix(softPink, champagne, 0.6) * broadGlow * 0.55;
-    color += champagne * centerBeam * 0.42;
-    color += pearlWhite * spec * 1.15;
-    color += mix(lavender, pearlWhite, 0.5) * fresnel * 0.52;
+    // Dynamic golden-pink shimmer along wave crests & horizon light path
+    float shimmer = pow(noise(vUv * vec2(14.0, 22.0) + vec2(uTime * 0.35, -uTime * 0.22)), 6.0);
+    float centerBeam = exp(-abs(vUv.x - 0.51) * 5.0) * waveMask;
+    col += vec3(1.0, 0.85, 0.74) * shimmer * centerBeam * 0.42;
 
-    // Distance fade into horizon glow
-    float distFade = smoothstep(26.0, 4.0, length(vWorldPos.xz));
-    vec3 horizonColor = mix(vec3(0.18, 0.22, 0.42), champagne * 0.88, centerBeam * 0.75 + 0.15);
-    color = mix(horizonColor, color, distFade);
+    // Subtle pulsing warmth behind central heart area
+    float heartGlow = exp(-length((vUv - vec2(0.5, 0.56)) * vec2(1.4, 2.0)) * 3.2);
+    col += vec3(1.0, 0.82, 0.76) * heartGlow * (0.06 + 0.03 * sin(uTime * 1.4));
 
-    gl_FragColor = vec4(color, uOpacity);
+    gl_FragColor = vec4(col, uOpacity);
   }
 `;

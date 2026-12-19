@@ -18,24 +18,22 @@ export function StarPopupCard() {
   const memory = memories.find((m) => m.id === hoveredMemoryId);
   if (!memory) return null;
 
-  const cardWidth = 228;
-  const cardHeight = 256;
+  const cardSize = 236;
   const padding = 20;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
 
-  // Prefer placing card to the right/slightly below the star; flip if near screen edges
-  let left = hoveredProjection.x + 28;
-  if (left + cardWidth + padding > vw) {
-    left = hoveredProjection.x - cardWidth - 28;
+  let left = hoveredProjection.x + 26;
+  if (left + cardSize + padding > vw) {
+    left = hoveredProjection.x - cardSize - 26;
   }
-  left = Math.max(padding, Math.min(vw - cardWidth - padding, left));
+  left = Math.max(padding, Math.min(vw - cardSize - padding, left));
 
-  let top = hoveredProjection.y - 36;
-  if (top + cardHeight + padding > vh) {
-    top = vh - cardHeight - padding;
+  let top = hoveredProjection.y - 18;
+  if (top + cardSize + padding > vh) {
+    top = vh - cardSize - padding;
   }
-  top = Math.max(padding + 52, top);
+  top = Math.max(padding + 44, top);
 
   return (
     <div
@@ -71,7 +69,7 @@ export function StarPopupCard() {
           }}
           aria-label="Закрыть предпросмотр"
         >
-          <X size={13} strokeWidth={1.8} />
+          <X size={13} strokeWidth={2} />
         </button>
 
         <div className="star-popup__meta">
@@ -80,7 +78,7 @@ export function StarPopupCard() {
         </div>
 
         <span className="star-popup__heart" aria-hidden="true">
-          <Heart size={15} fill="#FFF5F8" color="#FFF5F8" />
+          <Heart size={16} fill="#FFF5F8" color="#FFF5F8" />
         </span>
       </div>
     </div>

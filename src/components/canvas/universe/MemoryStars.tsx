@@ -59,13 +59,13 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
 
     if (groupRef.current) {
       const mobileScale = isMobile ? 0.42 : 1.0;
-      const pFactor = memory.parallaxFactor * 1.15 * mobileScale;
+      const pFactor = memory.parallaxFactor * 1.2 * mobileScale;
       const targetX = memory.position.x - pointer.x * pFactor;
       const targetY =
         memory.position.y -
         pointer.y * pFactor * 0.6 +
         scrollOffset * pFactor * 0.35 +
-        Math.sin(t * 0.7 + memory.twinklePhase) * 0.045;
+        Math.sin(t * 0.7 + memory.twinklePhase) * 0.04;
 
       groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, targetX, 0.06);
       groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, targetY, 0.06);
@@ -88,8 +88,8 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
 
     if (meshRef.current) {
       meshRef.current.quaternion.copy(camera.quaternion);
-      const pulse = 1 + hoverAmt.current * (0.42 + Math.sin(t * 3.5) * 0.05);
-      meshRef.current.scale.setScalar(memory.size * 1.45 * pulse);
+      const pulse = 1 + hoverAmt.current * (0.45 + Math.sin(t * 3.5) * 0.05);
+      meshRef.current.scale.setScalar(memory.size * 1.12 * pulse);
     }
 
     if (matRef.current) {
@@ -124,13 +124,12 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
   };
 
   const handlePointerOut = () => {
-    // Allow brief grace if pointer moves onto the floating card
     window.setTimeout(() => {
       const state = useUniverseStore.getState();
       if (state.hoveredMemoryId === memory.id && !state.isPopupHovered && !state.isMobile) {
         state.setHoveredMemory(null);
       }
-    }, 140);
+    }, 150);
   };
 
   const handleClick = (e: { stopPropagation: () => void }) => {
@@ -145,19 +144,17 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
     setSelectedMemory(memory.id);
   };
 
-  // Suppress unused lint warning for isPopupHovered subscription
   void isPopupHovered;
 
   return (
     <group ref={groupRef} position={[memory.position.x, memory.position.y, memory.position.z]}>
-      {/* Classic luminous star billboard */}
       <mesh
         ref={meshRef}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       >
-        <planeGeometry args={[1.3, 1.3]} />
+        <planeGeometry args={[1.35, 1.35]} />
         <shaderMaterial
           ref={matRef}
           vertexShader={memoryStarVertexShader}
@@ -169,7 +166,6 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
         />
       </mesh>
 
-      {/* Subtle orbiting light sparks that appear on hover */}
       <group ref={sparkGroupRef} visible={false}>
         {[0, 1, 2, 3].map((idx) => {
           const angle = (idx / 4) * Math.PI * 2;
@@ -177,7 +173,7 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
           return (
             <mesh key={idx} position={[Math.cos(angle) * r, Math.sin(angle) * r, 0.05]}>
               <sphereGeometry args={[0.028, 8, 8]} />
-              <meshBasicMaterial color="#FFF5F8" transparent opacity={0.85} />
+              <meshBasicMaterial color="#FFF5F8" transparent opacity={0.88} />
             </mesh>
           );
         })}
@@ -190,6 +186,7 @@ export function MemoryStars() {
   const memories = useUniverseStore((s) => s.memories);
   const worldPositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
   const lineGeoRef = useRef<THREE.BufferGeometry>(null);
+  const beadPointsRef = useRef<THREE.BufferGeometry>(null);
 
   const registerWorldPos = (id: string, pos: THREE.Vector3) => {
     const existing = worldPositionsRef.current.get(id);
@@ -200,22 +197,32 @@ export function MemoryStars() {
     }
   };
 
-  // Sort memories left-to-right for natural constellation filament arcs
   const sortedMemories = useMemo(
     () => [...memories].sort((a, b) => a.position.x - b.position.x),
     [memories],
   );
 
-  const arcSegments = 20;
-  const linePositions = useMemo(() => {
-    const pairCount = Math.max(0, sortedMemories.length - 1);
-    return new Float32Array(pairCount * (arcSegments + 1) * 2 * 3);
-  }, [sortedMemories.length]);
+  const arcSegments = 24;
+  const pairCount = Math.max(0, sortedMemories.length - 1);
+  const beadsPerArc = 5;
 
-  useFrame(() => {
-    if (!lineGeoRef.current || sortedMemories.length < 2) return;
-    const attr = lineGeoRef.current.attributes.position as THREE.BufferAttribute;
+  const linePositions = useMemo(
+    () => new Float32Array(pairCount * arcSegments * 2 * 3),
+    [pairCount],
+  );
+  const beadPositions = useMemo(
+    () => new Float32Array(pairCount * beadsPerArc * 3),
+    [pairCount],
+  );
+
+  useFrame(({ clock }) => {
+    if (sortedMemories.length < 2) return;
+    const t = clock.getElapsedTime();
+    const attr = lineGeoRef.current?.attributes.position as THREE.BufferAttribute | undefined;
+    const beadAttr = beadPointsRef.current?.attributes.position as THREE.BufferAttribute | undefined;
+
     let offset = 0;
+    let beadOffset = 0;
 
     for (let i = 0; i < sortedMemories.length - 1; i += 1) {
       const a = worldPositionsRef.current.get(sortedMemories[i].id);
@@ -224,26 +231,39 @@ export function MemoryStars() {
 
       const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
       const dist = a.distanceTo(b);
-      mid.y += Math.min(0.85, dist * 0.14);
+      mid.y += Math.min(0.95, dist * 0.16) * (i % 2 === 0 ? 1 : -0.6);
 
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-      const pts = curve.getPoints(arcSegments);
 
-      for (let s = 0; s < arcSegments; s += 1) {
-        const p0 = pts[s];
-        const p1 = pts[s + 1];
-        attr.array[offset++] = p0.x;
-        attr.array[offset++] = p0.y;
-        attr.array[offset++] = p0.z;
-        attr.array[offset++] = p1.x;
-        attr.array[offset++] = p1.y;
-        attr.array[offset++] = p1.z;
+      if (attr) {
+        const pts = curve.getPoints(arcSegments);
+        for (let s = 0; s < arcSegments; s += 1) {
+          const p0 = pts[s];
+          const p1 = pts[s + 1];
+          attr.array[offset++] = p0.x;
+          attr.array[offset++] = p0.y;
+          attr.array[offset++] = p0.z;
+          attr.array[offset++] = p1.x;
+          attr.array[offset++] = p1.y;
+          attr.array[offset++] = p1.z;
+        }
+      }
+
+      if (beadAttr) {
+        for (let bIdx = 0; bIdx < beadsPerArc; bIdx += 1) {
+          const u = ((bIdx + 0.5) / beadsPerArc + t * 0.035 * (i % 2 === 0 ? 1 : -1)) % 1;
+          const pt = curve.getPoint(u < 0 ? u + 1 : u);
+          beadAttr.array[beadOffset++] = pt.x;
+          beadAttr.array[beadOffset++] = pt.y;
+          beadAttr.array[beadOffset++] = pt.z;
+        }
       }
     }
-    attr.needsUpdate = true;
+
+    if (attr) attr.needsUpdate = true;
+    if (beadAttr) beadAttr.needsUpdate = true;
   });
 
-  // If no photos exist in public/images/memories/, render zero interactive stars
   if (memories.length === 0) {
     return null;
   }
@@ -259,23 +279,44 @@ export function MemoryStars() {
       ))}
 
       {sortedMemories.length >= 2 && (
-        <lineSegments>
-          <bufferGeometry ref={lineGeoRef}>
-            <bufferAttribute
-              attach="attributes-position"
-              count={linePositions.length / 3}
-              array={linePositions}
-              itemSize={3}
+        <>
+          <lineSegments>
+            <bufferGeometry ref={lineGeoRef}>
+              <bufferAttribute
+                attach="attributes-position"
+                count={linePositions.length / 3}
+                array={linePositions}
+                itemSize={3}
+              />
+            </bufferGeometry>
+            <lineBasicMaterial
+              color="#FFD6B5"
+              transparent
+              opacity={0.28}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
             />
-          </bufferGeometry>
-          <lineBasicMaterial
-            color="#FFD6B5"
-            transparent
-            opacity={0.22}
-            blending={THREE.AdditiveBlending}
-            depthWrite={false}
-          />
-        </lineSegments>
+          </lineSegments>
+
+          <points>
+            <bufferGeometry ref={beadPointsRef}>
+              <bufferAttribute
+                attach="attributes-position"
+                count={beadPositions.length / 3}
+                array={beadPositions}
+                itemSize={3}
+              />
+            </bufferGeometry>
+            <pointsMaterial
+              color="#FFF5F8"
+              size={0.075}
+              transparent
+              opacity={0.78}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </points>
+        </>
       )}
     </group>
   );
