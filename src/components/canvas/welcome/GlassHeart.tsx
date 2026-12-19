@@ -6,7 +6,6 @@ import { motionState } from '../../../utils/motionState';
 import {
   crystalHeartVert,
   crystalHeartFrag,
-  crystalHeartBackFrag,
   flareVert,
   flareFrag,
   burstVert,
@@ -26,7 +25,7 @@ function evalCrystalHeartPoint(theta: number, phi: number, target: THREE.Vector3
     s2 * (0.305 * Math.cos(2 * theta) + 0.125 * Math.cos(3 * theta) + 0.052 * Math.cos(4 * theta));
   const yCenterShift = -0.175 * s2;
   const y = scale * (yRaw - yCenterShift);
-  const z = 0.58 * sp * (1.0 + 0.18 * cp * cp);
+  const z = 0.68 * sp;
 
   return target.set(x, y, z);
 }
@@ -144,7 +143,6 @@ interface GlassHeartProps {
 
 export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
   const heartGroupRef = useRef<THREE.Group>(null);
-  const backShaderRef = useRef<THREE.ShaderMaterial>(null);
   const frontShaderRef = useRef<THREE.ShaderMaterial>(null);
   const flare1Ref = useRef<THREE.Mesh>(null);
   const flare2Ref = useRef<THREE.Mesh>(null);
@@ -171,22 +169,9 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
     [refractTexture],
   );
 
-  const backUniforms = useMemo(
-    () => ({
-      uBgTexture: { value: refractTexture },
-      uTime: { value: 0 },
-      uHover: { value: 0 },
-      uDissolve: { value: 0 },
-    }),
-    [refractTexture],
-  );
-
   useEffect(() => {
     if (frontShaderRef.current) {
       frontShaderRef.current.uniforms.uBgTexture.value = refractTexture;
-    }
-    if (backShaderRef.current) {
-      backShaderRef.current.uniforms.uBgTexture.value = refractTexture;
     }
   }, [refractTexture]);
 
@@ -270,11 +255,6 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
       frontShaderRef.current.uniforms.uHover.value = hoverProgress.current;
       frontShaderRef.current.uniforms.uDissolve.value = dissolveProgress.current;
     }
-    if (backShaderRef.current) {
-      backShaderRef.current.uniforms.uTime.value = t;
-      backShaderRef.current.uniforms.uHover.value = hoverProgress.current;
-      backShaderRef.current.uniforms.uDissolve.value = dissolveProgress.current;
-    }
 
     if (heartGroupRef.current) {
       const heartbeat = 1 + Math.sin(t * 2.1) * 0.022 + Math.sin(t * 4.2) * 0.01;
@@ -342,20 +322,7 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
             <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
           </mesh>
 
-          {/* Internal crystal back-facet depth */}
-          <mesh geometry={sharedHeartGeometry} renderOrder={1} raycast={() => null}>
-            <shaderMaterial
-              ref={backShaderRef}
-              vertexShader={crystalHeartVert}
-              fragmentShader={crystalHeartBackFrag}
-              uniforms={backUniforms}
-              side={THREE.BackSide}
-              transparent
-              depthWrite={false}
-            />
-          </mesh>
-
-          {/* C-infinity Sculpted Crystal Heart Front Shell */}
+          {/* C-infinity Sculpted Crystal Heart */}
           <mesh geometry={sharedHeartGeometry} renderOrder={2} raycast={() => null}>
             <shaderMaterial
               ref={frontShaderRef}

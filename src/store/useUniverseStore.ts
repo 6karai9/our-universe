@@ -139,6 +139,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
     motionState.focusTarget.active = true;
     motionState.focusTarget.x = THREE.MathUtils.clamp(mem.position.x / 7, -1, 1);
     motionState.focusTarget.y = THREE.MathUtils.clamp((mem.position.y - 2.6) / 3, -1, 1);
+    motionState.focusTarget.lockUntil = performance.now() + 1100;
     soundEngine.playSfx('click');
     set({
       activeSection: 'universe',

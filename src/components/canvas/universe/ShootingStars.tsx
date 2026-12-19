@@ -23,16 +23,16 @@ const meteorFrag = /* glsl */ `
     float along = clamp(vUv.x, 0.0, 1.0);
     float crossDist = abs(vUv.y - 0.5) * 2.0;
 
-    float tailProfile = pow(along, 2.4);
-    float width = mix(0.05, 0.28, along);
+    float tailProfile = pow(along, 2.2);
+    float width = mix(0.06, 0.34, along);
     float coreBeam = exp(-crossDist / max(width, 0.02)) * tailProfile;
-    float headGlow = exp(-length(vec2((along - 0.96) * 6.0, crossDist * 2.4)) * 2.6);
+    float headGlow = exp(-length(vec2((along - 0.96) * 5.2, crossDist * 2.1)) * 2.3);
 
-    vec3 tailCol = vec3(1.0, 0.72, 0.78);
-    vec3 headCol = vec3(1.85, 1.62, 1.48);
+    vec3 tailCol = vec3(1.15, 0.80, 0.86);
+    vec3 headCol = vec3(2.1, 1.82, 1.65);
     vec3 col = mix(tailCol, headCol, clamp(headGlow * 0.8 + along * 0.35, 0.0, 1.0));
 
-    float alpha = (coreBeam * 0.78 + headGlow * 1.45) * smoothstep(1.0, 0.96, along) * uEnvelope;
+    float alpha = (coreBeam * 0.95 + headGlow * 1.75) * smoothstep(1.0, 0.96, along) * uEnvelope;
     gl_FragColor = vec4(col * alpha, clamp(alpha, 0.0, 1.0));
   }
 `;
@@ -43,14 +43,14 @@ export function ShootingStars() {
   const stateRef = useRef({
     active: false,
     elapsed: 0,
-    duration: 1.0,
-    cooldown: 5.5,
+    duration: 1.15,
+    cooldown: 3.0,
     startX: 0,
-    startY: 6.5,
-    startZ: -16,
+    startY: 5.5,
+    startZ: -15,
     vx: 4.5,
     vy: -2.2,
-    length: 3.6,
+    length: 4.2,
   });
 
   const uniforms = useMemo(() => ({ uEnvelope: { value: 0 } }), []);
@@ -69,18 +69,18 @@ export function ShootingStars() {
       if (s.cooldown <= 0) {
         s.active = true;
         s.elapsed = 0;
-        s.duration = 0.9 + Math.random() * 0.35;
+        s.duration = 1.15 + Math.random() * 0.35;
         const fromLeft = Math.random() > 0.45;
-        s.startX = fromLeft ? -12 + Math.random() * 10 : 2 + Math.random() * 10;
-        s.startY = 4.8 + Math.random() * 4.0;
-        s.startZ = -19 + Math.random() * 5;
-        const speed = 5.4 + Math.random() * 2.2;
+        s.startX = fromLeft ? -9.5 + Math.random() * 6 : 3.5 + Math.random() * 6;
+        s.startY = 4.6 + Math.random() * 2.8;
+        s.startZ = -16 + Math.random() * 3;
+        const speed = 5.2 + Math.random() * 2.0;
         const dirX = fromLeft ? 1 : -1;
         s.vx = dirX * speed * 0.88;
-        s.vy = -speed * (0.42 + Math.random() * 0.18);
-        s.length = 3.2 + Math.random() * 1.1;
+        s.vy = -speed * (0.42 + Math.random() * 0.16);
+        s.length = 4.2 + Math.random() * 1.3;
         mesh.rotation.z = Math.atan2(s.vy, s.vx);
-        mesh.scale.set(s.length, 0.14, 1);
+        mesh.scale.set(s.length, 0.32, 1);
       }
       mesh.visible = false;
       return;
@@ -90,7 +90,7 @@ export function ShootingStars() {
     const progress = s.elapsed / s.duration;
     if (progress >= 1) {
       s.active = false;
-      s.cooldown = 8.0 + Math.random() * 7.0;
+      s.cooldown = 6.0 + Math.random() * 5.0;
       mesh.visible = false;
       mat.uniforms.uEnvelope.value = 0;
       return;

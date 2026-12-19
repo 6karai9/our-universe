@@ -184,7 +184,9 @@ export function Experience() {
         const dy = (e.clientY - lastTouchY) / Math.max(1, window.innerHeight);
         lastTouchX = e.clientX;
         lastTouchY = e.clientY;
-        motionState.focusTarget.active = false;
+        if (performance.now() > motionState.focusTarget.lockUntil) {
+          motionState.focusTarget.active = false;
+        }
         motionState.pointer.x = THREE.MathUtils.clamp(
           motionState.pointer.x - dx * 2.4,
           -1.25,
@@ -203,7 +205,9 @@ export function Experience() {
         return;
       }
 
-      motionState.focusTarget.active = false;
+      if (performance.now() > motionState.focusTarget.lockUntil) {
+        motionState.focusTarget.active = false;
+      }
       motionState.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       motionState.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
@@ -215,7 +219,9 @@ export function Experience() {
     };
 
     const onWheel = (e: WheelEvent) => {
-      motionState.focusTarget.active = false;
+      if (performance.now() > motionState.focusTarget.lockUntil) {
+        motionState.focusTarget.active = false;
+      }
       motionState.scrollOffset = THREE.MathUtils.clamp(
         motionState.scrollOffset + e.deltaY * 0.0008,
         -0.5,

@@ -47,7 +47,7 @@ export const memoryStarFragmentShader = /* glsl */ `
 
     // Chromatic Mie-scattering outer aura + subtle hover/visited rings
     float aura = exp(-r * 3.5) * 0.38;
-    float pulseRing = exp(-pow((r - (0.32 + 0.03 * sin(uTime * 3.2))) * 18.0, 2.0)) * uHover * 0.55;
+    float pulseRing = exp(-pow((r - (0.24 + 0.02 * sin(uTime * 3.0))) * 34.0, 2.0)) * uHover * 0.15;
     float visitedRing = exp(-pow((r - 0.21) * 24.0, 2.0)) * uVisited * 0.34;
 
     float spikes = (hSpike + vSpike) * 1.38 + (dSpike1 + dSpike2) * 0.52;

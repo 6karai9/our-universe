@@ -16,51 +16,6 @@ export const crystalHeartVert = /* glsl */ `
   }
 `;
 
-export const crystalHeartBackFrag = /* glsl */ `
-  uniform sampler2D uBgTexture;
-  uniform float uTime;
-  uniform float uHover;
-  uniform float uDissolve;
-
-  varying vec3 vNormal;
-  varying vec3 vViewPosition;
-  varying vec2 vScreenUv;
-  varying vec3 vLocalPos;
-
-  void main() {
-    vec3 N = normalize(-vNormal);
-    vec3 V = normalize(vViewPosition);
-    float ndotv = clamp(dot(N, V), 0.0, 1.0);
-
-    // Secondary internal facet dispersion sampling live background FBO
-    vec2 refractOffset = N.xy * (0.048 + (1.0 - ndotv) * 0.032);
-    vec2 uvR = clamp(vScreenUv + refractOffset * 1.15, 0.008, 0.992);
-    vec2 uvG = clamp(vScreenUv + refractOffset * 1.00, 0.008, 0.992);
-    vec2 uvB = clamp(vScreenUv + refractOffset * 0.85, 0.008, 0.992);
-
-    vec3 backRefract = vec3(
-      texture2D(uBgTexture, uvR).r,
-      texture2D(uBgTexture, uvG).g,
-      texture2D(uBgTexture, uvB).b
-    );
-
-    vec3 deepRuby = vec3(0.32, 0.055, 0.16);
-    vec3 amethyst = vec3(0.11, 0.032, 0.16);
-    vec3 champagne = vec3(1.0, 0.66, 0.42);
-
-    float pulse = 0.92 + 0.08 * sin(uTime * 2.1);
-    float coreMask = exp(-length(vLocalPos.xy * vec2(1.05, 1.15)) * 1.65);
-
-    vec3 color = backRefract * mix(amethyst, deepRuby, 0.6) * 1.15;
-    color += champagne * coreMask * (0.28 + uHover * 0.28) * pulse;
-    color += deepRuby * pow(1.0 - ndotv, 2.2) * 0.45;
-    color += champagne * uDissolve * 0.95;
-
-    float alpha = clamp(0.68 + (1.0 - ndotv) * 0.24, 0.0, 0.92) * (1.0 - smoothstep(0.38, 0.95, uDissolve));
-    gl_FragColor = vec4(color, alpha);
-  }
-`;
-
 export const crystalHeartFrag = /* glsl */ `
   uniform sampler2D uBgTexture;
   uniform float uTime;
@@ -93,17 +48,18 @@ export const crystalHeartFrag = /* glsl */ `
   void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vViewPosition);
+    vec3 opticalN = normalize(N + vec3(vLocalPos.x * 0.30, (vLocalPos.y - 0.10) * 0.26, 0.0));
 
     // Schlick + jewel rim Fresnel in true Linear-sRGB space
-    float ndotv = clamp(dot(N, V), 0.0, 1.0);
+    float ndotv = clamp(dot(opticalN, V), 0.0, 1.0);
     float fresnel = 0.045 + 0.955 * pow(1.0 - ndotv, 3.2);
     float rimCrisp = pow(1.0 - ndotv, 5.2);
 
-    // Dual-depth chromatic crystal refraction sampling live background plate
-    vec2 refractOffset = N.xy * (0.068 + (1.0 - ndotv) * 0.028);
-    vec2 uvR = clamp(vScreenUv - refractOffset * 1.14, 0.008, 0.992);
+    // Dual-layer chromatic crystal refraction + subtle internal back-facet reflection
+    vec2 refractOffset = opticalN.xy * (0.082 + (1.0 - ndotv) * 0.042);
+    vec2 uvR = clamp(vScreenUv - refractOffset * 1.15, 0.008, 0.992);
     vec2 uvG = clamp(vScreenUv - refractOffset * 1.00, 0.008, 0.992);
-    vec2 uvB = clamp(vScreenUv - refractOffset * 0.86, 0.008, 0.992);
+    vec2 uvB = clamp(vScreenUv - refractOffset * 0.85, 0.008, 0.992);
 
     vec3 bgRefract = vec3(
       texture2D(uBgTexture, uvR).r,
@@ -111,49 +67,46 @@ export const crystalHeartFrag = /* glsl */ `
       texture2D(uBgTexture, uvB).b
     );
 
-    // True Linear-sRGB rose-quartz & champagne crystal palette
-    vec3 rubyAbsorption = vec3(0.18, 0.62, 0.44);
-    float opticalDepth = 0.42 + 0.85 * ndotv;
-    vec3 transmitted = bgRefract * exp(-rubyAbsorption * opticalDepth) * 1.24;
+    vec2 uvBack = clamp(vScreenUv + opticalN.xy * 0.045, 0.008, 0.992);
+    vec3 backBounce = texture2D(uBgTexture, uvBack).rgb;
+
+    // Optically clear rose-quartz glass (waves & orbit ring refract cleanly through center)
+    vec3 transmitted = bgRefract * vec3(1.06, 0.78, 0.90) + backBounce * vec3(0.22, 0.06, 0.14);
 
     vec3 roseQuartzLinear = vec3(0.76, 0.28, 0.46);
-    vec3 deepAmethystLinear = vec3(0.14, 0.045, 0.18);
     vec3 champagneLinear = vec3(1.0, 0.64, 0.38);
     vec3 pearlLinear = vec3(1.0, 0.91, 0.95);
 
-    float coreGlow = exp(-length(vLocalPos.xy * vec2(0.95, 1.08)) * 1.45);
     float heartCaustic = pow(max(ndotv, 0.0), 2.4) * exp(-length(vLocalPos.xy - vec2(0.0, 0.08)) * 1.8);
+    vec3 body = transmitted + champagneLinear * heartCaustic * (0.18 + uHover * 0.28);
 
-    vec3 body = mix(
-      transmitted + deepAmethystLinear * 0.26,
-      roseQuartzLinear * 0.54 + champagneLinear * 0.18,
-      coreGlow * 0.52
-    );
-    body += champagneLinear * heartCaustic * (0.34 + uHover * 0.36);
-
-    // Polished GGX studio specular highlights (HDR peaks > 1.0 for selective Bloom)
-    vec3 L1 = normalize(vec3(-0.62, 0.76, 0.88));
+    // Polished GGX studio specular highlights sweeping across the curved heart lobes
+    vec3 L1 = normalize(vec3(-0.42, 0.52, 0.92));
     vec3 H1 = normalize(L1 + V);
-    float specKey = distributionGGX(N, H1, 0.095) * max(dot(N, L1), 0.0) * 0.32;
-    float specKeyCoat = distributionGGX(N, H1, 0.24) * max(dot(N, L1), 0.0) * 0.18;
+    float specKey = distributionGGX(opticalN, H1, 0.11) * max(dot(opticalN, L1), 0.0) * 0.36;
+    float specKeyCoat = distributionGGX(opticalN, H1, 0.26) * max(dot(opticalN, L1), 0.0) * 0.20;
 
-    vec3 L2 = normalize(vec3(0.74, -0.44, 0.78));
+    vec3 L2 = normalize(vec3(0.55, -0.38, 0.86));
     vec3 H2 = normalize(L2 + V);
-    float specFill = distributionGGX(N, H2, 0.125) * max(dot(N, L2), 0.0) * 0.25;
+    float specFill = distributionGGX(opticalN, H2, 0.14) * max(dot(opticalN, L2), 0.0) * 0.28;
 
     vec3 L3 = normalize(vec3(0.05, 0.92, -0.45));
     vec3 H3 = normalize(L3 + V);
-    float specTopRim = distributionGGX(N, H3, 0.18) * max(dot(N, L3) + 0.35, 0.0) * 0.16;
+    float specTopRim = distributionGGX(opticalN, H3, 0.18) * max(dot(opticalN, L3) + 0.35, 0.0) * 0.16;
+
+    // Radial-to-rim crystal melt mask (dissolves cleanly from center outward without flat fill)
+    float radial = length(vLocalPos.xy * vec2(0.85, 0.95));
+    float dissolveMask = 1.0 - smoothstep(radial * 0.38, radial * 0.38 + 0.50, uDissolve * 1.38);
 
     vec3 color = body;
-    color += mix(roseQuartzLinear, pearlLinear, 0.62) * fresnel * (0.78 + uHover * 0.44);
-    color += pearlLinear * rimCrisp * (1.35 + uHover * 0.65);
-    color += pearlLinear * min(specKey + specKeyCoat, 2.6);
+    color += mix(roseQuartzLinear, pearlLinear, 0.65) * fresnel * (0.82 + uHover * 0.44);
+    color += pearlLinear * rimCrisp * (1.55 + uHover * 0.65);
+    color += pearlLinear * min(specKey + specKeyCoat, 2.8);
     color += champagneLinear * min(specFill + specTopRim, 2.0);
-    color += champagneLinear * (uHover * 0.22 + uDissolve * 1.45);
+    color += champagneLinear * (fresnel * 0.65 + rimCrisp) * uDissolve * 1.35;
 
-    float alpha = clamp(0.84 + fresnel * 0.16, 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.0, uDissolve));
-    gl_FragColor = vec4(color, alpha);
+    float alpha = dissolveMask;
+    gl_FragColor = vec4(color * alpha, alpha);
   }
 `;
 

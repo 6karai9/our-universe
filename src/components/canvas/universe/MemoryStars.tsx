@@ -152,7 +152,7 @@ function SingleMemoryStar({ memory, starIndex, registerWorldPos }: SingleMemoryS
 
     if (meshRef.current) {
       meshRef.current.quaternion.copy(camera.quaternion);
-      const pulse = 1 + hoverAmt.current * (0.45 + Math.sin(t * 3.5) * 0.05);
+      const pulse = 1 + hoverAmt.current * (0.28 + Math.sin(t * 3.5) * 0.04);
       meshRef.current.scale.setScalar(memory.size * 1.12 * pulse * (0.35 + 0.65 * appear));
     }
 

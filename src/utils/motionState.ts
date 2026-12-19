@@ -20,7 +20,7 @@ export const motionState = {
   scrollOffset: 0,
   transitionFlash: 0,
   universeReveal: 0,
-  focusTarget: { active: false, x: 0, y: 0 },
+  focusTarget: { active: false, x: 0, y: 0, lockUntil: 0 },
   starLights: Array.from({ length: STAR_LIGHT_SLOTS }, (): StarLightSlot => ({
     x: 0,
     y: 10,
