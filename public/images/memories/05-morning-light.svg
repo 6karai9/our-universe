@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="sky5" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#17264D" />
+      <stop offset="45%" stop-color="#B9A1D5" />
+      <stop offset="80%" stop-color="#FFD6B5" />
+      <stop offset="100%" stop-color="#FFF5F8" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#sky5)" />
+  <circle cx="400" cy="490" r="110" fill="#FFF5F8" opacity="0.75" />
+  <path d="M0 570 Q200 540 400 570 T800 565 L800 800 L0 800 Z" fill="#76649F" opacity="0.65" />
+  <path d="M0 630 Q300 610 550 635 T800 620 L800 800 L0 800 Z" fill="#17264D" opacity="0.75" />
+  <ellipse cx="400" cy="690" rx="180" ry="20" fill="#FFD6B5" opacity="0.45" />
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+  <defs>
+    <linearGradient id="sky1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#17264D" />
+      <stop offset="50%" stop-color="#76649F" />
+      <stop offset="82%" stop-color="#F1B6D0" />
+      <stop offset="100%" stop-color="#FFD6B5" />
+    </linearGradient>
+    <radialGradient id="sun1" cx="50%" cy="68%" r="35%">
+      <stop offset="0%" stop-color="#FFF5F8" stop-opacity="1" />
+      <stop offset="40%" stop-color="#FFD6B5" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#F1B6D0" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="800" height="800" fill="url(#sky1)" />
+  <rect width="800" height="800" fill="url(#sun1)" />
+  <circle cx="400" cy="520" r="65" fill="#FFF5F8" opacity="0.92" />
+  <path d="M0 540 Q200 515 400 540 T800 535 L800 800 L0 800 Z" fill="#101A38" opacity="0.78" />
+  <path d="M0 580 Q250 560 450 590 T800 575 L800 800 L0 800 Z" fill="#17264D" opacity="0.82" />
+  <ellipse cx="400" cy="610" rx="140" ry="18" fill="#FFD6B5" opacity="0.42" />
+  <ellipse cx="400" cy="665" rx="95" ry="11" fill="#F1B6D0" opacity="0.35" />
+  <circle cx="180" cy="180" r="2.5" fill="#FFF5F8" opacity="0.8" />
+  <circle cx="620" cy="140" r="3" fill="#FFD6B5" opacity="0.9" />
+  <circle cx="510" cy="240" r="2" fill="#FFF5F8" opacity="0.7" />
+</svg>
