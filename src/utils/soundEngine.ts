@@ -1,44 +1,173 @@
+import { musicFiles } from 'virtual:music-manifest';
+import { macSfx, type SfxType } from './sfx';
+
+const TARGET_MUSIC_VOLUME = 0.42;
+
+function resolveMusicUrl(filename: string): string {
+  const base = import.meta.env.BASE_URL || './';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  return `${normalizedBase}music/${encodeURIComponent(filename)}`;
+}
+
 /**
- * Lightweight Web Audio API ambient sound engine (no external MP3 dependencies).
- * Synthesizes soft ocean waves (filtered pink-ish noise with slow LFO)
- * and a warm ethereal pad chord (Fmaj9 / Cmaj9 voicings).
+ * Coordinates background music (from `public/music/` if uploaded, or soft ocean ambient fallback)
+ * alongside macOS-inspired UI sound effects.
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private isPlaying = false;
   private nodes: AudioNode[] = [];
   private lfoTimer: number | null = null;
 
-  public toggle(): boolean {
-    if (this.isPlaying) {
-      this.stop();
-      return false;
-    }
-    this.start();
-    return true;
-  }
+  private audioEl: HTMLAudioElement | null = null;
+  private trackIndex = 0;
+  private fadeRaf: number | null = null;
+  private isPlaying = false;
 
-  public start(): void {
-    if (this.isPlaying) return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-
+  private ensureContext(): AudioContext | null {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+    return this.ctx;
+  }
 
+  public hasCustomMusic(): boolean {
+    return musicFiles.length > 0;
+  }
+
+  public toggle(): boolean {
+    const ctx = this.ensureContext();
+    if (this.isPlaying) {
+      if (ctx) macSfx.play(ctx, 'toggleOff');
+      this.stop();
+      return false;
+    }
+    this.start();
+    if (ctx) macSfx.play(ctx, 'toggleOn');
+    return true;
+  }
+
+  public playSfx(type: SfxType): void {
+    if (!this.isPlaying) return;
+    const ctx = this.ensureContext();
+    if (ctx) {
+      macSfx.play(ctx, type);
+    }
+  }
+
+  public start(): void {
+    if (this.isPlaying) return;
+    this.ensureContext();
+    this.isPlaying = true;
+
+    if (musicFiles.length > 0) {
+      this.startCustomMusic();
+    } else {
+      this.startAmbientFallback();
+    }
+  }
+
+  public stop(): void {
+    if (!this.isPlaying) return;
+    this.isPlaying = false;
+
+    if (musicFiles.length > 0) {
+      this.stopCustomMusic();
+    } else {
+      this.stopAmbientFallback();
+    }
+  }
+
+  private startCustomMusic(): void {
+    if (!this.audioEl) {
+      const audio = new window.Audio(resolveMusicUrl(musicFiles[this.trackIndex]));
+      audio.preload = 'auto';
+      audio.loop = musicFiles.length === 1;
+      audio.addEventListener('ended', () => {
+        if (musicFiles.length > 1 && this.isPlaying) {
+          this.trackIndex = (this.trackIndex + 1) % musicFiles.length;
+          audio.src = resolveMusicUrl(musicFiles[this.trackIndex]);
+          void audio.play().catch(() => {});
+        }
+      });
+      this.audioEl = audio;
+    }
+
+    const audio = this.audioEl;
+    this.fadeAudioVolume(audio, TARGET_MUSIC_VOLUME, 1400, true);
+  }
+
+  private stopCustomMusic(): void {
+    if (!this.audioEl) return;
+    const audio = this.audioEl;
+    this.fadeAudioVolume(audio, 0, 420, false, () => {
+      audio.pause();
+    });
+  }
+
+  private fadeAudioVolume(
+    audio: HTMLAudioElement,
+    target: number,
+    durationMs: number,
+    playFirst: boolean,
+    onDone?: () => void,
+  ): void {
+    if (this.fadeRaf !== null) {
+      window.cancelAnimationFrame(this.fadeRaf);
+      this.fadeRaf = null;
+    }
+
+    let startVol = target > 0 ? 0.01 : TARGET_MUSIC_VOLUME;
+    try {
+      if (playFirst && audio.paused) {
+        audio.volume = 0.01;
+      }
+      startVol = audio.volume;
+    } catch {
+      // Read-only volume on iOS Safari
+    }
+
+    if (playFirst) {
+      void audio.play().catch(() => {});
+    }
+
+    const startTime = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 2);
+      const nextVol = Math.max(0, Math.min(1, startVol + (target - startVol) * eased));
+      try {
+        audio.volume = nextVol;
+      } catch {
+        // Ignore on devices with fixed hardware volume
+      }
+      if (progress < 1) {
+        this.fadeRaf = window.requestAnimationFrame(tick);
+      } else {
+        this.fadeRaf = null;
+        onDone?.();
+      }
+    };
+    this.fadeRaf = window.requestAnimationFrame(tick);
+  }
+
+  private startAmbientFallback(): void {
     const ctx = this.ctx;
+    if (!ctx) return;
+
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 2.0);
+    master.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 1.8);
     master.connect(ctx.destination);
     this.masterGain = master;
 
-    // 1. Soft ocean surf noise
     const bufferSize = ctx.sampleRate * 4;
     const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
@@ -47,7 +176,7 @@ class SoundEngine {
       const white = Math.random() * 2 - 1;
       data[i] = (lastOut + 0.02 * white) / 1.02;
       lastOut = data[i];
-      data[i] *= 2.8;
+      data[i] *= 2.6;
     }
 
     const noise = ctx.createBufferSource();
@@ -56,17 +185,17 @@ class SoundEngine {
 
     const oceanFilter = ctx.createBiquadFilter();
     oceanFilter.type = 'lowpass';
-    oceanFilter.frequency.value = 320;
+    oceanFilter.frequency.value = 310;
     oceanFilter.Q.value = 0.7;
 
     const oceanGain = ctx.createGain();
-    oceanGain.gain.value = 0.25;
+    oceanGain.gain.value = 0.24;
 
     const waveLfo = ctx.createOscillator();
     waveLfo.type = 'sine';
-    waveLfo.frequency.value = 0.11; // ~9 sec per wave
+    waveLfo.frequency.value = 0.11;
     const waveLfoGain = ctx.createGain();
-    waveLfoGain.gain.value = 180;
+    waveLfoGain.gain.value = 170;
     waveLfo.connect(waveLfoGain);
     waveLfoGain.connect(oceanFilter.frequency);
 
@@ -77,45 +206,18 @@ class SoundEngine {
     noise.start();
     waveLfo.start();
     this.nodes.push(noise, waveLfo, oceanFilter, oceanGain, waveLfoGain);
-
-    // 2. Warm ethereal ambient pad (C4, E4, G4, B4, D5)
-    const freqs = [261.63, 329.63, 392.0, 493.88];
-    const padFilter = ctx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.frequency.value = 900;
-    const padGain = ctx.createGain();
-    padGain.gain.value = 0.09;
-    padFilter.connect(padGain);
-    padGain.connect(master);
-    this.nodes.push(padFilter, padGain);
-
-    freqs.forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-      osc.frequency.value = freq;
-      osc.detune.value = (idx - 1.5) * 4;
-      const oscGain = ctx.createGain();
-      oscGain.gain.value = 0.25;
-      osc.connect(oscGain);
-      oscGain.connect(padFilter);
-      osc.start();
-      this.nodes.push(osc, oscGain);
-    });
-
-    this.isPlaying = true;
   }
 
-  public stop(): void {
-    if (!this.isPlaying || !this.ctx || !this.masterGain) return;
+  private stopAmbientFallback(): void {
+    if (!this.ctx || !this.masterGain) return;
     const ctx = this.ctx;
     const master = this.masterGain;
     master.gain.cancelScheduledValues(ctx.currentTime);
     master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), ctx.currentTime);
-    master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
+    master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6);
 
     const nodesToStop = [...this.nodes];
     this.nodes = [];
-    this.isPlaying = false;
 
     if (this.lfoTimer) {
       window.clearTimeout(this.lfoTimer);
@@ -135,24 +237,7 @@ class SoundEngine {
           // ignore
         }
       });
-    }, 850);
-  }
-
-  public playChime(pitch = 660): void {
-    if (!this.isPlaying || !this.ctx || !this.masterGain) return;
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(pitch, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(pitch * 1.5, ctx.currentTime + 0.45);
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.08, ctx.currentTime + 0.04);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.9);
-    osc.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.95);
+    }, 650);
   }
 }
 

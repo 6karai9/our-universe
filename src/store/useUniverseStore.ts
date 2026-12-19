@@ -12,13 +12,18 @@ interface UniverseStore {
   isPopupHovered: boolean;
   selectedMemoryId: string | null;
   soundEnabled: boolean;
+  userMuted: boolean;
   menuOpen: boolean;
   isMobile: boolean;
 
   enterUniverse: () => void;
   setSceneState: (state: SceneState) => void;
   setActiveSection: (section: ActiveSection) => void;
-  setHoveredMemory: (id: string | null, projection?: ScreenProjection | null) => void;
+  setHoveredMemory: (
+    id: string | null,
+    projection?: ScreenProjection | null,
+    manualClose?: boolean,
+  ) => void;
   setHoveredProjection: (projection: ScreenProjection | null) => void;
   setPopupHovered: (hovered: boolean) => void;
   setSelectedMemory: (id: string | null) => void;
@@ -37,26 +42,46 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   isPopupHovered: false,
   selectedMemoryId: null,
   soundEnabled: false,
+  userMuted: false,
   menuOpen: false,
   isMobile: false,
 
   enterUniverse: () => {
-    const { sceneState, soundEnabled } = get();
+    const { sceneState, userMuted } = get();
     if (sceneState !== 'welcome') return;
-    if (soundEnabled) {
-      soundEngine.playChime(523.25);
+
+    let soundEnabled = get().soundEnabled;
+    if (!userMuted) {
+      soundEngine.start();
+      soundEngine.playSfx('enter');
+      soundEnabled = true;
     }
-    set({ sceneState: 'transitioning' });
+
+    set({ sceneState: 'transitioning', soundEnabled });
   },
 
   setSceneState: (sceneState) => set({ sceneState }),
 
-  setActiveSection: (activeSection) => set({ activeSection, menuOpen: false }),
-
-  setHoveredMemory: (hoveredMemoryId, projection = null) =>
+  setActiveSection: (activeSection) =>
     set((state) => {
-      if (hoveredMemoryId && hoveredMemoryId !== state.hoveredMemoryId && state.soundEnabled) {
-        soundEngine.playChime(784);
+      if (activeSection !== state.activeSection) {
+        if (state.activeSection === 'universe' && activeSection !== 'universe') {
+          soundEngine.playSfx('open');
+        } else if (state.activeSection !== 'universe' && activeSection === 'universe') {
+          soundEngine.playSfx('close');
+        } else {
+          soundEngine.playSfx('click');
+        }
+      }
+      return { activeSection, menuOpen: false };
+    }),
+
+  setHoveredMemory: (hoveredMemoryId, projection = null, manualClose = false) =>
+    set((state) => {
+      if (hoveredMemoryId && hoveredMemoryId !== state.hoveredMemoryId) {
+        soundEngine.playSfx('hover');
+      } else if (manualClose && state.hoveredMemoryId) {
+        soundEngine.playSfx('close');
       }
       return {
         hoveredMemoryId,
@@ -70,8 +95,10 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
 
   setSelectedMemory: (selectedMemoryId) =>
     set((state) => {
-      if (selectedMemoryId && state.soundEnabled) {
-        soundEngine.playChime(659.25);
+      if (selectedMemoryId && selectedMemoryId !== state.selectedMemoryId) {
+        soundEngine.playSfx('open');
+      } else if (!selectedMemoryId && state.selectedMemoryId) {
+        soundEngine.playSfx('close');
       }
       return {
         selectedMemoryId,
@@ -84,6 +111,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
     if (!memories.length || !selectedMemoryId) return;
     const currentIndex = memories.findIndex((m) => m.id === selectedMemoryId);
     if (currentIndex === -1) return;
+    soundEngine.playSfx(direction === 'next' ? 'stepNext' : 'stepPrev');
     const nextIndex =
       direction === 'next'
         ? (currentIndex + 1) % memories.length
@@ -93,10 +121,16 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
 
   toggleSound: () => {
     const next = soundEngine.toggle();
-    set({ soundEnabled: next });
+    set({ soundEnabled: next, userMuted: !next });
   },
 
-  setMenuOpen: (menuOpen) => set({ menuOpen }),
+  setMenuOpen: (menuOpen) =>
+    set((state) => {
+      if (menuOpen !== state.menuOpen) {
+        soundEngine.playSfx('click');
+      }
+      return { menuOpen };
+    }),
 
   setIsMobile: (isMobile) => set({ isMobile }),
 }));

@@ -18,13 +18,6 @@ function seededRandom(seed: number): number {
   return x - Math.floor(x);
 }
 
-function formatTitleFromFilename(filename: string): string {
-  const base = filename.replace(/\.[^.]+$/, '');
-  const cleaned = base.replace(/^[\d_-]+/, '').replace(/[_-]+/g, ' ').trim();
-  if (!cleaned) return 'Наше воспоминание';
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-}
-
 function generateNaturalPosition(file: string, index: number, total: number): MemoryPosition {
   const seed = hashString(file);
   const spread = total > 1 ? index / (total - 1) : 0.5;
@@ -81,9 +74,6 @@ export function loadMemories(): MemoryItem[] {
       id: meta?.id ?? `memory-${String(index + 1).padStart(3, '0')}`,
       file,
       image: resolveMemoryImageUrl(file),
-      date: meta?.date ?? '',
-      title: meta?.title ?? formatTitleFromFilename(file),
-      description: meta?.description ?? 'Особенный момент нашей вселенной.',
       position,
       size,
       glowColor,

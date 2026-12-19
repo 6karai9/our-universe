@@ -4,49 +4,55 @@ import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.avif', '.gif', '.svg']);
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.aac', '.flac', '.webm', '.opus']);
 
-function memoriesManifestPlugin(): Plugin {
-  const virtualModuleId = 'virtual:memories-manifest';
-  const resolvedVirtualModuleId = '\0' + virtualModuleId;
-  const memoriesDir = path.resolve(__dirname, 'public/images/memories');
+function publicFolderManifestPlugin(options: {
+  name: string;
+  virtualId: string;
+  exportName: string;
+  relativeDir: string;
+  extensions: Set<string>;
+}): Plugin {
+  const resolvedVirtualId = '\0' + options.virtualId;
+  const targetDir = path.resolve(__dirname, options.relativeDir);
 
-  const scanMemoriesDir = (): string[] => {
-    if (!fs.existsSync(memoriesDir)) {
+  const scanDir = (): string[] => {
+    if (!fs.existsSync(targetDir)) {
       return [];
     }
     return fs
-      .readdirSync(memoriesDir, { withFileTypes: true })
+      .readdirSync(targetDir, { withFileTypes: true })
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name)
-      .filter((name) => IMAGE_EXTENSIONS.has(path.extname(name).toLowerCase()))
+      .filter((name) => options.extensions.has(path.extname(name).toLowerCase()))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   };
 
   return {
-    name: 'vite-plugin-memories-manifest',
+    name: options.name,
     resolveId(id) {
-      if (id === virtualModuleId) {
-        return resolvedVirtualModuleId;
+      if (id === options.virtualId) {
+        return resolvedVirtualId;
       }
       return undefined;
     },
     load(id) {
-      if (id === resolvedVirtualModuleId) {
-        const files = scanMemoriesDir();
-        return `export const memoryFiles = ${JSON.stringify(files)};`;
+      if (id === resolvedVirtualId) {
+        const files = scanDir();
+        return `export const ${options.exportName} = ${JSON.stringify(files)};`;
       }
       return undefined;
     },
     configureServer(server: ViteDevServer) {
-      if (!fs.existsSync(memoriesDir)) {
-        fs.mkdirSync(memoriesDir, { recursive: true });
+      if (!fs.existsSync(targetDir)) {
+        fs.mkdirSync(targetDir, { recursive: true });
       }
-      server.watcher.add(memoriesDir);
+      server.watcher.add(targetDir);
 
       const invalidate = (filePath: string) => {
         const normalized = path.resolve(filePath);
-        if (normalized.startsWith(memoriesDir)) {
-          const mod = server.moduleGraph.getModuleById(resolvedVirtualModuleId);
+        if (normalized.startsWith(targetDir)) {
+          const mod = server.moduleGraph.getModuleById(resolvedVirtualId);
           if (mod) {
             server.moduleGraph.invalidateModule(mod);
           }
@@ -63,7 +69,23 @@ function memoriesManifestPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), memoriesManifestPlugin()],
+  plugins: [
+    react(),
+    publicFolderManifestPlugin({
+      name: 'vite-plugin-memories-manifest',
+      virtualId: 'virtual:memories-manifest',
+      exportName: 'memoryFiles',
+      relativeDir: 'public/images/memories',
+      extensions: IMAGE_EXTENSIONS,
+    }),
+    publicFolderManifestPlugin({
+      name: 'vite-plugin-music-manifest',
+      virtualId: 'virtual:music-manifest',
+      exportName: 'musicFiles',
+      relativeDir: 'public/music',
+      extensions: AUDIO_EXTENSIONS,
+    }),
+  ],
   build: {
     chunkSizeWarningLimit: 750,
     rollupOptions: {

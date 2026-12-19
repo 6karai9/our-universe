@@ -40,7 +40,7 @@ export function Navigation() {
             className={`icon-btn ${soundEnabled ? 'icon-btn--active' : ''}`}
             onClick={toggleSound}
             aria-label={soundEnabled ? 'Выключить звук' : 'Включить звук'}
-            title={soundEnabled ? 'Выключить звук' : 'Включить эмбиент-звук'}
+            title={soundEnabled ? 'Выключить звук' : 'Включить музыку и звук'}
           >
             {soundEnabled ? <Volume2 size={20} strokeWidth={1.5} /> : <VolumeX size={20} strokeWidth={1.5} />}
           </button>

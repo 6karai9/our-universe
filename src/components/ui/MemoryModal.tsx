@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Heart, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useUniverseStore } from '../../store/useUniverseStore';
 
 export function MemoryModal() {
@@ -38,22 +38,23 @@ export function MemoryModal() {
       onClick={() => setSelectedMemory(null)}
       role="dialog"
       aria-modal="true"
-      aria-label={memory.title}
+      aria-label={`Фото ${currentIdx + 1} из ${memories.length}`}
     >
       <div className="memory-modal" onClick={(e) => e.stopPropagation()}>
         <button
           type="button"
           className="memory-modal__close"
           onClick={() => setSelectedMemory(null)}
-          aria-label="Закрыть воспоминание"
+          aria-label="Закрыть фото"
         >
           <X size={20} strokeWidth={1.6} />
         </button>
 
         <div className="memory-modal__media">
           <img
+            key={memory.id}
             src={memory.image}
-            alt={memory.title}
+            alt=""
             className="memory-modal__img"
             decoding="sync"
             draggable={false}
@@ -76,30 +77,11 @@ export function MemoryModal() {
               >
                 <ChevronRight size={22} strokeWidth={1.6} />
               </button>
+              <span className="memory-modal__counter">
+                {currentIdx + 1} / {memories.length}
+              </span>
             </>
           )}
-        </div>
-
-        <div className="memory-modal__body">
-          <div className="memory-modal__header">
-            {memory.date && (
-              <span className="memory-modal__date">
-                <Calendar size={13} strokeWidth={1.6} />
-                {memory.date}
-              </span>
-            )}
-            <span className="memory-modal__counter">
-              {currentIdx + 1} / {memories.length}
-            </span>
-          </div>
-
-          <h2 className="memory-modal__title">{memory.title}</h2>
-          <p className="memory-modal__desc">{memory.description}</p>
-
-          <div className="memory-modal__footer">
-            <Heart size={14} fill="#F1B6D0" color="#F1B6D0" />
-            <span>Our Universe</span>
-          </div>
         </div>
       </div>
     </div>

@@ -7,9 +7,6 @@ export interface MemoryPosition {
 export interface MemoryMetadata {
   id?: string;
   file: string;
-  date?: string;
-  title?: string;
-  description?: string;
   position?: MemoryPosition;
   size?: number;
   glowColor?: string;
@@ -19,9 +16,6 @@ export interface MemoryItem {
   id: string;
   file: string;
   image: string;
-  date: string;
-  title: string;
-  description: string;
   position: MemoryPosition;
   size: number;
   glowColor: string;

@@ -20,21 +20,18 @@ export function MemoriesSection() {
         </p>
       ) : (
         <div className="memories-grid">
-          {memories.map((mem) => (
+          {memories.map((mem, idx) => (
             <button
               key={mem.id}
               type="button"
               className="memories-grid__card"
+              aria-label={`Фото ${idx + 1}`}
               onClick={() => {
                 setActiveSection('universe');
                 setSelectedMemory(mem.id);
               }}
             >
-              <img src={mem.image} alt={mem.title} loading="lazy" decoding="async" draggable={false} />
-              <div className="memories-grid__info">
-                {mem.date && <span>{mem.date}</span>}
-                <strong>{mem.title}</strong>
-              </div>
+              <img src={mem.image} alt="" loading="lazy" decoding="async" draggable={false} />
             </button>
           ))}
         </div>
