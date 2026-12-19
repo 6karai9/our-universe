@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
-import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
 
 interface OrbitLinesProps {
@@ -77,7 +77,6 @@ export function OrbitLines({ visible = true, dissolving = false }: OrbitLinesPro
   const node2Ref = useRef<THREE.Mesh>(null);
   const dropletsRef = useRef<THREE.Group>(null);
   const { camera } = useThree();
-  const pointer = useUniverseStore((s) => s.pointer);
 
   const bgTexture = useTexture(resolveEnvAssetUrl('welcome-waves.webp'));
   bgTexture.colorSpace = THREE.SRGBColorSpace;
@@ -121,6 +120,8 @@ export function OrbitLines({ visible = true, dissolving = false }: OrbitLinesPro
   );
 
   useFrame(({ clock }) => {
+    if (document.hidden) return;
+    const { pointer } = motionState;
     const t = clock.getElapsedTime();
     if (groupRef.current) {
       const targetScale = dissolving ? 1.8 : visible ? 1 : 0.01;

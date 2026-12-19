@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { SkyDome } from './SkyDome';
 import { CloudLayers } from './CloudLayers';
 import { BackgroundStars } from './BackgroundStars';
@@ -11,11 +12,11 @@ import { Ocean } from './Ocean';
 export function UniverseScene() {
   const groupRef = useRef<THREE.Group>(null);
   const sceneState = useUniverseStore((s) => s.sceneState);
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   useFrame(() => {
-    if (!groupRef.current) return;
+    if (!groupRef.current || document.hidden) return;
+    const { pointer } = motionState;
     const parallax = isMobile ? 0.12 : 0.25;
     groupRef.current.rotation.y = THREE.MathUtils.lerp(
       groupRef.current.rotation.y,

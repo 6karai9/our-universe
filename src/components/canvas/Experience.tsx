@@ -7,6 +7,7 @@ import { WelcomeScene } from './welcome/WelcomeScene';
 import { UniverseScene } from './universe/UniverseScene';
 import { PostProcessing } from './PostProcessing';
 import { resolveEnvAssetUrl } from '../../utils/envPaths';
+import { motionState } from '../../utils/motionState';
 
 // Preload both environment plates immediately for zero-hitch transitions
 useTexture.preload(resolveEnvAssetUrl('welcome-waves.webp'));
@@ -15,12 +16,12 @@ useTexture.preload(resolveEnvAssetUrl('universe-plate.webp'));
 function CameraController() {
   const { camera } = useThree();
   const sceneState = useUniverseStore((s) => s.sceneState);
-  const pointer = useUniverseStore((s) => s.pointer);
-  const scrollOffset = useUniverseStore((s) => s.scrollOffset);
   const isMobile = useUniverseStore((s) => s.isMobile);
   const transitionCamZ = useRef(5.8);
 
   useFrame((_, delta) => {
+    if (document.hidden) return;
+    const { pointer, scrollOffset } = motionState;
     const targetLook = new THREE.Vector3(0, 0.3, 0);
 
     if (sceneState === 'welcome') {
@@ -49,32 +50,27 @@ function CameraController() {
 }
 
 export function Experience() {
-  const setPointer = useUniverseStore((s) => s.setPointer);
-  const setScrollOffset = useUniverseStore((s) => s.setScrollOffset);
   const setIsMobile = useUniverseStore((s) => s.setIsMobile);
   const setHoveredMemory = useUniverseStore((s) => s.setHoveredMemory);
-  const scrollTargetRef = useRef(0);
 
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768 || 'ontouchstart' in window);
+      setIsMobile(window.innerWidth < 640 || 'ontouchstart' in window);
     };
     checkMobile();
     window.addEventListener('resize', checkMobile);
 
     const onPointerMove = (e: PointerEvent) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = -(e.clientY / window.innerHeight) * 2 + 1;
-      setPointer(nx, ny);
+      motionState.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      motionState.pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
     };
 
     const onWheel = (e: WheelEvent) => {
-      scrollTargetRef.current = THREE.MathUtils.clamp(
-        scrollTargetRef.current + e.deltaY * 0.0008,
+      motionState.scrollOffset = THREE.MathUtils.clamp(
+        motionState.scrollOffset + e.deltaY * 0.0008,
         -0.5,
         0.8,
       );
-      setScrollOffset(scrollTargetRef.current);
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -85,7 +81,7 @@ export function Experience() {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('wheel', onWheel);
     };
-  }, [setIsMobile, setPointer, setScrollOffset]);
+  }, [setIsMobile]);
 
   return (
     <div className="canvas-wrapper">

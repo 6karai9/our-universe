@@ -4,13 +4,13 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { oceanVertexShader, oceanFragmentShader } from '../../../shaders/oceanShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
 import { getCoverPlaneDimensions } from './SkyDome';
 
 export function Ocean() {
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const { size, camera } = useThree();
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const plateTexture = useTexture(resolveEnvAssetUrl('universe-plate.webp'));
@@ -54,7 +54,8 @@ export function Ocean() {
 
   useFrame(({ clock }) => {
     const mat = matRef.current;
-    if (!mat) return;
+    if (!mat || document.hidden) return;
+    const { pointer } = motionState;
     mat.uniforms.uTime.value = clock.getElapsedTime();
     mat.uniforms.uPointer.value.lerp(new THREE.Vector2(pointer.x, pointer.y), 0.06);
     const pScale = isMobile ? 0.35 : 1.0;

@@ -3,7 +3,12 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { memoryStarVertexShader, memoryStarFragmentShader } from '../../../shaders/starShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import type { MemoryItem } from '../../../types/memory';
+
+// Shared geometries across all memory star instances to minimize GPU allocations
+const sharedStarPlaneGeo = new THREE.PlaneGeometry(1.35, 1.35);
+const sharedSparkSphereGeo = new THREE.SphereGeometry(0.028, 8, 8);
 
 interface SingleMemoryStarProps {
   memory: MemoryItem;
@@ -24,8 +29,6 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
   const hoveredMemoryId = useUniverseStore((s) => s.hoveredMemoryId);
   const isPopupHovered = useUniverseStore((s) => s.isPopupHovered);
   const selectedMemoryId = useUniverseStore((s) => s.selectedMemoryId);
-  const pointer = useUniverseStore((s) => s.pointer);
-  const scrollOffset = useUniverseStore((s) => s.scrollOffset);
   const isMobile = useUniverseStore((s) => s.isMobile);
   const setHoveredMemory = useUniverseStore((s) => s.setHoveredMemory);
   const setHoveredProjection = useUniverseStore((s) => s.setHoveredProjection);
@@ -54,6 +57,8 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
   };
 
   useFrame(({ clock }) => {
+    if (document.hidden) return;
+    const { pointer, scrollOffset } = motionState;
     const t = clock.getElapsedTime();
     hoverAmt.current = THREE.MathUtils.lerp(hoverAmt.current, isHovered ? 1 : 0, 0.1);
 
@@ -150,11 +155,11 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
     <group ref={groupRef} position={[memory.position.x, memory.position.y, memory.position.z]}>
       <mesh
         ref={meshRef}
+        geometry={sharedStarPlaneGeo}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       >
-        <planeGeometry args={[1.35, 1.35]} />
         <shaderMaterial
           ref={matRef}
           vertexShader={memoryStarVertexShader}
@@ -171,8 +176,11 @@ function SingleMemoryStar({ memory, registerWorldPos }: SingleMemoryStarProps) {
           const angle = (idx / 4) * Math.PI * 2;
           const r = 0.56 * memory.size;
           return (
-            <mesh key={idx} position={[Math.cos(angle) * r, Math.sin(angle) * r, 0.05]}>
-              <sphereGeometry args={[0.028, 8, 8]} />
+            <mesh
+              key={idx}
+              geometry={sharedSparkSphereGeo}
+              position={[Math.cos(angle) * r, Math.sin(angle) * r, 0.05]}
+            >
               <meshBasicMaterial color="#FFF5F8" transparent opacity={0.88} />
             </mesh>
           );

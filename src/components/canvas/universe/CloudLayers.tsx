@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 
 function createSoftMistTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -23,7 +24,6 @@ function createSoftMistTexture(): THREE.CanvasTexture {
 
 export function CloudLayers() {
   const groupRef = useRef<THREE.Group>(null);
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
   const texture = useMemo(() => createSoftMistTexture(), []);
 
@@ -37,8 +37,9 @@ export function CloudLayers() {
   );
 
   useFrame(({ clock }) => {
+    if (!groupRef.current || document.hidden) return;
+    const { pointer } = motionState;
     const t = clock.getElapsedTime();
-    if (!groupRef.current) return;
     const mobileScale = isMobile ? 0.35 : 1.0;
 
     groupRef.current.children.forEach((child, idx) => {

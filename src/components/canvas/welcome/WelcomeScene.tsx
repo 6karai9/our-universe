@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { LiquidWaves } from './LiquidWaves';
 import { GlassHeart } from './GlassHeart';
 import { OrbitLines } from './OrbitLines';
@@ -9,11 +10,11 @@ import { OrbitLines } from './OrbitLines';
 export function WelcomeScene() {
   const groupRef = useRef<THREE.Group>(null);
   const sceneState = useUniverseStore((s) => s.sceneState);
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   useFrame(() => {
-    if (!groupRef.current) return;
+    if (!groupRef.current || document.hidden) return;
+    const { pointer } = motionState;
     const parallaxStrength = isMobile ? 0.12 : 0.24;
     groupRef.current.position.x = THREE.MathUtils.lerp(
       groupRef.current.position.x,

@@ -13,8 +13,6 @@ interface UniverseStore {
   selectedMemoryId: string | null;
   soundEnabled: boolean;
   menuOpen: boolean;
-  pointer: { x: number; y: number };
-  scrollOffset: number;
   isMobile: boolean;
 
   enterUniverse: () => void;
@@ -27,8 +25,6 @@ interface UniverseStore {
   navigateSelectedMemory: (direction: 'prev' | 'next') => void;
   toggleSound: () => void;
   setMenuOpen: (open: boolean) => void;
-  setPointer: (x: number, y: number) => void;
-  setScrollOffset: (offset: number) => void;
   setIsMobile: (mobile: boolean) => void;
 }
 
@@ -42,8 +38,6 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   selectedMemoryId: null,
   soundEnabled: false,
   menuOpen: false,
-  pointer: { x: 0, y: 0 },
-  scrollOffset: 0,
   isMobile: false,
 
   enterUniverse: () => {
@@ -103,10 +97,6 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   },
 
   setMenuOpen: (menuOpen) => set({ menuOpen }),
-
-  setPointer: (x, y) => set({ pointer: { x, y } }),
-
-  setScrollOffset: (scrollOffset) => set({ scrollOffset }),
 
   setIsMobile: (isMobile) => set({ isMobile }),
 }));

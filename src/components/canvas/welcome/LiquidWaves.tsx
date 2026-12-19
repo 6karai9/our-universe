@@ -4,6 +4,7 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { liquidWavesVertexShader, liquidWavesFragmentShader } from '../../../shaders/liquidWavesShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
 import { getCoverPlaneDimensions } from '../universe/SkyDome';
 
@@ -14,7 +15,6 @@ interface LiquidWavesProps {
 export function LiquidWaves({ opacity = 1 }: LiquidWavesProps) {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const { size, camera } = useThree();
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const bgTexture = useTexture(resolveEnvAssetUrl('welcome-waves.webp'));
@@ -42,7 +42,8 @@ export function LiquidWaves({ opacity = 1 }: LiquidWavesProps) {
 
   useFrame(({ clock }) => {
     const mat = materialRef.current;
-    if (!mat) return;
+    if (!mat || document.hidden) return;
+    const { pointer } = motionState;
     mat.uniforms.uTime.value = clock.getElapsedTime();
     mat.uniforms.uOpacity.value = THREE.MathUtils.lerp(mat.uniforms.uOpacity.value, opacity, 0.08);
     mat.uniforms.uPointer.value.lerp(new THREE.Vector2(pointer.x, pointer.y), 0.06);

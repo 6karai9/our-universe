@@ -4,6 +4,7 @@ import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { skyVertexShader, skyFragmentShader } from '../../../shaders/skyShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
 
 export function getCoverPlaneDimensions(
@@ -28,7 +29,6 @@ export function getCoverPlaneDimensions(
 export function SkyDome() {
   const matRef = useRef<THREE.ShaderMaterial>(null);
   const { size, camera } = useThree();
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const plateTexture = useTexture(resolveEnvAssetUrl('universe-plate.webp'));
@@ -54,7 +54,8 @@ export function SkyDome() {
   }, [size.width, size.height, camera, isMobile]);
 
   useFrame(({ clock }) => {
-    if (!matRef.current) return;
+    if (!matRef.current || document.hidden) return;
+    const { pointer } = motionState;
     matRef.current.uniforms.uTime.value = clock.getElapsedTime();
     const factor = isMobile ? 0.35 : 1.0;
     matRef.current.uniforms.uParallax.value.lerp(

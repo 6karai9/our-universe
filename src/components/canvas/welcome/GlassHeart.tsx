@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
 
 /**
@@ -176,7 +177,6 @@ export function GlassHeart() {
   const sceneState = useUniverseStore((s) => s.sceneState);
   const enterUniverse = useUniverseStore((s) => s.enterUniverse);
   const setSceneState = useUniverseStore((s) => s.setSceneState);
-  const pointer = useUniverseStore((s) => s.pointer);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const bgTexture = useTexture(resolveEnvAssetUrl('welcome-waves.webp'));
@@ -229,6 +229,8 @@ export function GlassHeart() {
   }, [hovered, sceneState]);
 
   useFrame(({ clock }, delta) => {
+    if (document.hidden) return;
+    const { pointer } = motionState;
     const t = clock.getElapsedTime();
     const isTransitioning = sceneState === 'transitioning';
     hoverProgress.current = THREE.MathUtils.lerp(hoverProgress.current, hovered ? 1 : 0, 0.08);

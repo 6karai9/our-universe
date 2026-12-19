@@ -65,6 +65,20 @@ export default defineConfig({
   base: './',
   plugins: [react(), memoriesManifestPlugin()],
   build: {
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 750,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'three-core': ['three'],
+          'r3f-core': [
+            '@react-three/fiber',
+            '@react-three/drei',
+            '@react-three/postprocessing',
+            'postprocessing',
+          ],
+          vendor: ['react', 'react-dom', 'zustand', 'gsap', 'lucide-react'],
+        },
+      },
+    },
   },
 });

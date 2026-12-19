@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { motionState } from '../../../utils/motionState';
 
 const bgStarsVertex = /* glsl */ `
   attribute float aSize;
@@ -56,8 +57,6 @@ interface StarStratumProps {
 function StarStratum({ count, zRange, parallaxMultiplier, sizeRange }: StarStratumProps) {
   const pointsRef = useRef<THREE.Points>(null);
   const matRef = useRef<THREE.ShaderMaterial>(null);
-  const pointer = useUniverseStore((s) => s.pointer);
-  const scrollOffset = useUniverseStore((s) => s.scrollOffset);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const { positions, sizes, phases, speeds, colors } = useMemo(() => {
@@ -101,6 +100,8 @@ function StarStratum({ count, zRange, parallaxMultiplier, sizeRange }: StarStrat
   );
 
   useFrame(({ clock }) => {
+    if (document.hidden) return;
+    const { pointer, scrollOffset } = motionState;
     if (matRef.current) {
       matRef.current.uniforms.uTime.value = clock.getElapsedTime();
     }
