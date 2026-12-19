@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   Heart,
   Home,
   Image,
   Menu,
-  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -25,25 +24,12 @@ export function Navigation() {
   const menuOpen = useUniverseStore((s) => s.menuOpen);
   const memories = useUniverseStore((s) => s.memories);
   const viewedMemoryIds = useUniverseStore((s) => s.viewedMemoryIds);
-  const isMobile = useUniverseStore((s) => s.isMobile);
   const setActiveSection = useUniverseStore((s) => s.setActiveSection);
   const toggleSound = useUniverseStore((s) => s.toggleSound);
   const setMenuOpen = useUniverseStore((s) => s.setMenuOpen);
 
   const menuRef = useRef<HTMLElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
-  const [onboardingActive, setOnboardingActive] = useState(true);
-
-  useEffect(() => {
-    if (sceneState !== 'universe') {
-      setOnboardingActive(true);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      setOnboardingActive(false);
-    }, 6500);
-    return () => window.clearTimeout(timer);
-  }, [sceneState]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -71,9 +57,6 @@ export function Navigation() {
   }, [menuOpen, setMenuOpen]);
 
   if (sceneState !== 'universe') return null;
-
-  const allViewed = memories.length > 0 && viewedMemoryIds.length >= memories.length;
-  const showOnboarding = onboardingActive && viewedMemoryIds.length === 0;
 
   return (
     <>
@@ -137,24 +120,6 @@ export function Navigation() {
           </button>
         ))}
       </aside>
-
-      {activeSection === 'universe' && memories.length > 0 && (
-        <div
-          className={`bottom-status-pill ${allViewed ? 'bottom-status-pill--complete' : ''}`}
-          aria-live="polite"
-        >
-          <Sparkles size={13} strokeWidth={1.6} />
-          <span>
-            {showOnboarding
-              ? isMobile
-                ? 'Коснитесь сияющей звезды'
-                : 'Наведите на сияющую звезду'
-              : allViewed
-                ? 'Все созвездия открыты'
-                : `Открыто ${viewedMemoryIds.length} из ${memories.length}`}
-          </span>
-        </div>
-      )}
     </>
   );
 }
