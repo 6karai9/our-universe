@@ -1,31 +1,47 @@
-import { useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
 import { motionState } from '../../../utils/motionState';
+import { configureHighQualityTexture } from '../../../utils/textureQuality';
+
+const sharedMistPlaneGeo = new THREE.PlaneGeometry(1, 1);
 
 function createSoftMistTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 128;
+  canvas.width = 512;
+  canvas.height = 256;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createRadialGradient(128, 64, 8, 128, 64, 118);
+    ctx.save();
+    ctx.translate(256, 128);
+    ctx.scale(1, 0.5);
+    const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, 240);
     grad.addColorStop(0, 'rgba(241, 182, 208, 0.22)');
     grad.addColorStop(0.5, 'rgba(185, 161, 213, 0.10)');
     grad.addColorStop(1, 'rgba(23, 38, 77, 0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillRect(-256, -256, 512, 512);
+    ctx.restore();
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
 
 export function CloudLayers() {
   const groupRef = useRef<THREE.Group>(null);
+  const { gl } = useThree();
   const isMobile = useUniverseStore((s) => s.isMobile);
   const texture = useMemo(() => createSoftMistTexture(), []);
+
+  useEffect(() => {
+    configureHighQualityTexture(texture, gl);
+  }, [texture, gl]);
 
   const mistSpecs = useMemo(
     () => [
@@ -55,8 +71,7 @@ export function CloudLayers() {
   return (
     <group ref={groupRef}>
       {mistSpecs.map((m, idx) => (
-        <mesh key={idx} position={m.pos} scale={m.scale}>
-          <planeGeometry args={[1, 1]} />
+        <mesh key={idx} position={m.pos} scale={m.scale} geometry={sharedMistPlaneGeo}>
           <meshBasicMaterial
             map={texture}
             transparent

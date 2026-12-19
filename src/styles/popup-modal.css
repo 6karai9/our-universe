@@ -29,10 +29,11 @@
 }
 
 .star-popup:hover .star-popup__frame {
-  transform: translateY(-2px) scale(1.015);
+  transform: translateY(-3px);
+  border-color: rgba(255, 248, 245, 0.98);
   box-shadow:
-    0 0 36px rgba(255, 214, 181, 0.48),
-    0 20px 44px rgba(10, 14, 34, 0.62);
+    0 0 38px rgba(255, 214, 181, 0.5),
+    0 20px 44px rgba(10, 14, 34, 0.64);
 }
 
 .star-popup__image {
@@ -40,6 +41,7 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  image-rendering: auto;
 }
 
 .star-popup__scrim {
@@ -127,21 +129,23 @@
   max-height: 90vh;
   border-radius: 24px;
   overflow: hidden;
-  border: 1px solid rgba(255, 245, 248, 0.22);
-  background: linear-gradient(145deg, rgba(23, 38, 77, 0.88), rgba(16, 26, 56, 0.94));
+  border: 1px solid rgba(255, 245, 248, 0.24);
+  background: linear-gradient(145deg, rgba(23, 38, 77, 0.9), rgba(16, 26, 56, 0.96));
   box-shadow:
     0 0 60px rgba(185, 161, 213, 0.25),
-    0 30px 80px rgba(6, 10, 24, 0.72);
+    0 30px 80px rgba(6, 10, 24, 0.75);
   display: grid;
-  grid-template-columns: 1.2fr 0.85fr;
-  animation: fadeScaleIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  grid-template-columns: minmax(340px, 460px) minmax(280px, 1fr);
+  animation: fadeScaleIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .memory-modal__media {
   position: relative;
   background: #0b1228;
-  min-height: 360px;
-  max-height: 78vh;
+  min-height: 400px;
+  height: 100%;
+  max-height: 82vh;
+  overflow: hidden;
 }
 
 .memory-modal__img {
@@ -149,10 +153,11 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  image-rendering: auto;
 }
 
 .memory-modal__body {
-  padding: 36px 32px 28px;
+  padding: 56px 34px 28px 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -173,11 +178,13 @@
   font-size: 0.78rem;
   letter-spacing: 0.1em;
   color: var(--champagne);
+  white-space: nowrap;
 }
 
 .memory-modal__counter {
   font-size: 0.76rem;
-  color: rgba(255, 245, 248, 0.5);
+  color: rgba(255, 245, 248, 0.55);
+  white-space: nowrap;
 }
 
 .memory-modal__title {

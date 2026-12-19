@@ -31,16 +31,18 @@ export const memoryStarFragmentShader = /* glsl */ `
     float core = exp(-r * r * 115.0) * 1.5;
     float innerGlow = exp(-r * 9.5) * 0.65;
 
-    // Crisp classic 4-point primary optical diffraction spikes
-    float spikeWidth = mix(0.011, 0.017, uHover);
+    // Crisp classic 4-point primary optical diffraction spikes (derivative-filtered against subpixel aliasing)
+    float aaFootprint = max(fwidth(p.x), fwidth(p.y));
+    float spikeWidth = max(mix(0.012, 0.018, uHover), aaFootprint * 0.85);
     float spikeLen = mix(1.0, 0.75, uHover);
     float hSpike = exp(-abs(p.y) / spikeWidth) * exp(-abs(p.x) * spikeLen * 2.2);
     float vSpike = exp(-abs(p.x) / spikeWidth) * exp(-abs(p.y) * spikeLen * 2.2);
 
     // Delicate diagonal secondary rays (classic 8-ray sparkle)
     vec2 dP = vec2(p.x * 0.7071 - p.y * 0.7071, p.x * 0.7071 + p.y * 0.7071);
-    float dSpike1 = exp(-abs(dP.y) / (spikeWidth * 0.65)) * exp(-abs(dP.x) * 4.2);
-    float dSpike2 = exp(-abs(dP.x) / (spikeWidth * 0.65)) * exp(-abs(dP.y) * 4.2);
+    float diagWidth = max(spikeWidth * 0.68, aaFootprint * 0.75);
+    float dSpike1 = exp(-abs(dP.y) / diagWidth) * exp(-abs(dP.x) * 4.2);
+    float dSpike2 = exp(-abs(dP.x) / diagWidth) * exp(-abs(dP.y) * 4.2);
 
     // Soft rose-champagne outer aura + subtle hover pulse ring
     float aura = exp(-r * 3.6) * 0.34;

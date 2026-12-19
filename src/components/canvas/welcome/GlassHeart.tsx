@@ -5,57 +5,124 @@ import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
 import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
+import { configureHighQualityTexture, getSoftParticleTexture } from '../../../utils/textureQuality';
+
+function evalCrystalHeartPoint(theta: number, phi: number, target: THREE.Vector3): THREE.Vector3 {
+  const cp = Math.cos(phi);
+  const sp = Math.sin(phi);
+  const s = cp;
+  const s2 = s * s;
+  const scale = 1.18;
+
+  const x = scale * (0.785 * s * Math.sin(theta) - 0.215 * s2 * Math.sin(3 * theta));
+  const yRaw =
+    0.81 * s * Math.cos(theta) -
+    s2 * (0.305 * Math.cos(2 * theta) + 0.125 * Math.cos(3 * theta) + 0.052 * Math.cos(4 * theta));
+  const yCenterShift = -0.175 * s2;
+  const y = scale * (yRaw - yCenterShift);
+  const z = 0.58 * sp * (1.0 + 0.18 * cp * cp);
+
+  return target.set(x, y, z);
+}
 
 /**
- * Generates a smooth, sculpted 3D heart surface with pillowed front & back domes
- * rather than a flat extruded slab, matching a cut crystal jewel.
+ * Generates a watertight, C-infinity smooth parametric crystal heart manifold
+ * with analytical differential-geometry normals (zero flat cap facets, zero bevel seams).
  */
 function createSculptedHeartGeometry(): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  shape.moveTo(0, -0.78);
-  shape.bezierCurveTo(0.22, -0.62, 0.98, -0.14, 0.98, 0.36);
-  shape.bezierCurveTo(0.98, 0.78, 0.52, 0.94, 0.0, 0.48);
-  shape.bezierCurveTo(-0.52, 0.94, -0.98, 0.78, -0.98, 0.36);
-  shape.bezierCurveTo(-0.98, -0.14, -0.22, -0.62, 0, -0.78);
+  const uSegs = 224;
+  const vSegs = 112;
+  const cols = uSegs + 1;
+  const rows = vSegs + 1;
+  const vertexCount = cols * rows;
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.1,
-    bevelEnabled: true,
-    bevelSegments: 24,
-    steps: 2,
-    bevelSize: 0.24,
-    bevelThickness: 0.38,
-    curveSegments: 64,
-  });
-  geo.center();
+  const positions = new Float32Array(vertexCount * 3);
+  const normals = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const indices = new Uint32Array(uSegs * vSegs * 6);
 
-  // Gently round out the center dome and blend seam normals for a liquid crystal look
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const r2 = Math.min(1, (x * x) / 1.5 + ((y - 0.05) * (y - 0.05)) / 1.3);
-    const dome = (1 - r2) * 0.22;
-    pos.setZ(i, z + Math.sign(z || 1) * dome);
+  const p = new THREE.Vector3();
+  const ptPlus = new THREE.Vector3();
+  const ptMinus = new THREE.Vector3();
+  const ppPlus = new THREE.Vector3();
+  const ppMinus = new THREE.Vector3();
+  const dTheta = new THREE.Vector3();
+  const dPhi = new THREE.Vector3();
+  const nVec = new THREE.Vector3();
+  const eps = 1e-4;
+
+  let vIdx = 0;
+  let uvIdx = 0;
+
+  for (let iv = 0; iv <= vSegs; iv += 1) {
+    const v = iv / vSegs;
+    const phi = -Math.PI * 0.5 + v * Math.PI;
+
+    for (let iu = 0; iu <= uSegs; iu += 1) {
+      const u = iu / uSegs;
+      const theta = (iu === uSegs ? 0 : u) * Math.PI * 2;
+
+      evalCrystalHeartPoint(theta, phi, p);
+      positions[vIdx] = p.x;
+      positions[vIdx + 1] = p.y;
+      positions[vIdx + 2] = p.z;
+
+      if (iv === 0) {
+        nVec.set(0, 0, -1);
+      } else if (iv === vSegs) {
+        nVec.set(0, 0, 1);
+      } else {
+        evalCrystalHeartPoint(theta + eps, phi, ptPlus);
+        evalCrystalHeartPoint(theta - eps, phi, ptMinus);
+        dTheta.subVectors(ptPlus, ptMinus);
+
+        evalCrystalHeartPoint(theta, Math.min(Math.PI * 0.5, phi + eps), ppPlus);
+        evalCrystalHeartPoint(theta, Math.max(-Math.PI * 0.5, phi - eps), ppMinus);
+        dPhi.subVectors(ppPlus, ppMinus);
+
+        nVec.crossVectors(dPhi, dTheta).normalize();
+      }
+
+      normals[vIdx] = nVec.x;
+      normals[vIdx + 1] = nVec.y;
+      normals[vIdx + 2] = nVec.z;
+      vIdx += 3;
+
+      uvs[uvIdx] = u;
+      uvs[uvIdx + 1] = v;
+      uvIdx += 2;
+    }
   }
-  geo.computeVertexNormals();
-  const norm = geo.attributes.normal as THREE.BufferAttribute;
-  const smoothVec = new THREE.Vector3();
-  const origVec = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    // Smooth out the central vertical bevel seam at x ~ 0
-    const centerWeight = Math.exp(-x * x * 18.0) * 0.72;
-    origVec.set(norm.getX(i), norm.getY(i), norm.getZ(i));
-    smoothVec.set(x * 0.65, (y - 0.06) * 0.55, Math.sign(z || 1) * 1.15).normalize();
-    origVec.lerp(smoothVec, centerWeight).normalize();
-    norm.setXYZ(i, origVec.x, origVec.y, origVec.z);
+
+  let idx = 0;
+  for (let iv = 0; iv < vSegs; iv += 1) {
+    for (let iu = 0; iu < uSegs; iu += 1) {
+      const a = iv * cols + iu;
+      const b = a + 1;
+      const c = (iv + 1) * cols + iu;
+      const d = c + 1;
+
+      indices[idx++] = a;
+      indices[idx++] = c;
+      indices[idx++] = b;
+
+      indices[idx++] = b;
+      indices[idx++] = c;
+      indices[idx++] = d;
+    }
   }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.computeBoundingSphere();
   return geo;
 }
+
+const sharedHeartGeometry = createSculptedHeartGeometry();
+const sharedFlarePlaneGeo = new THREE.PlaneGeometry(1, 1);
 
 const crystalHeartVert = /* glsl */ `
   varying vec3 vNormal;
@@ -86,20 +153,38 @@ const crystalHeartFrag = /* glsl */ `
   varying vec2 vScreenUv;
   varying vec3 vLocalPos;
 
+  // Screen-space normal variance Specular AA for polished curved crystal
+  float filterRoughness(vec3 N, float roughness) {
+    vec3 dNdx = dFdx(N);
+    vec3 dNdy = dFdy(N);
+    float variance = dot(dNdx, dNdx) + dot(dNdy, dNdy);
+    float kernelRoughness2 = min(2.0 * variance, 0.14);
+    return sqrt(clamp(roughness * roughness + kernelRoughness2, 0.0004, 1.0));
+  }
+
+  float distributionGGX(vec3 N, vec3 H, float roughness) {
+    float r = filterRoughness(N, roughness);
+    float a = r * r;
+    float a2 = a * a;
+    float NdotH = max(dot(N, H), 0.0);
+    float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
+    return a2 / max(3.14159265 * denom * denom, 0.0001);
+  }
+
   void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vViewPosition);
 
-    // View-dependent Fresnel for crystal glass edge reflections
-    float ndotv = max(dot(N, V), 0.0);
-    float fresnel = pow(1.0 - ndotv, 2.8);
-    float rimCrisp = pow(1.0 - ndotv, 5.5);
+    // Schlick + jewel rim Fresnel in true Linear-sRGB space
+    float ndotv = clamp(dot(N, V), 0.0, 1.0);
+    float fresnel = 0.045 + 0.955 * pow(1.0 - ndotv, 3.2);
+    float rimCrisp = pow(1.0 - ndotv, 5.2);
 
-    // Chromatic crystal refraction sampling the background liquid-waves plate
-    vec2 refractOffset = N.xy * 0.055;
-    vec2 uvR = clamp(vScreenUv - refractOffset * 1.08, 0.01, 0.99);
-    vec2 uvG = clamp(vScreenUv - refractOffset * 1.00, 0.01, 0.99);
-    vec2 uvB = clamp(vScreenUv - refractOffset * 0.92, 0.01, 0.99);
+    // Dual-depth chromatic crystal refraction sampling the background plate
+    vec2 refractOffset = N.xy * (0.062 + (1.0 - ndotv) * 0.024);
+    vec2 uvR = clamp(vScreenUv - refractOffset * 1.12, 0.008, 0.992);
+    vec2 uvG = clamp(vScreenUv - refractOffset * 1.00, 0.008, 0.992);
+    vec2 uvB = clamp(vScreenUv - refractOffset * 0.88, 0.008, 0.992);
 
     vec3 bgRefract = vec3(
       texture2D(uBgTexture, uvR).r,
@@ -107,32 +192,48 @@ const crystalHeartFrag = /* glsl */ `
       texture2D(uBgTexture, uvB).b
     );
 
-    // Internal rose-pearl subsurface glow
-    vec3 softPink = vec3(0.96, 0.72, 0.84);
-    vec3 champagne = vec3(1.0, 0.86, 0.75);
-    vec3 pearlWhite = vec3(1.0, 0.97, 0.98);
-    vec3 deepRose = vec3(0.55, 0.34, 0.56);
+    // True Linear-sRGB rose-quartz & champagne crystal palette (rich depth, zero milky lift)
+    vec3 rubyAbsorption = vec3(0.18, 0.62, 0.44);
+    float opticalDepth = 0.45 + 0.85 * ndotv;
+    vec3 transmitted = bgRefract * exp(-rubyAbsorption * opticalDepth) * 1.18;
 
-    float coreGlow = exp(-length(vLocalPos.xy * vec2(1.0, 1.15)) * 1.55);
-    vec3 body = mix(bgRefract * 0.82 + deepRose * 0.22, softPink * 0.88 + champagne * 0.2, coreGlow * 0.65);
+    vec3 roseQuartzLinear = vec3(0.76, 0.28, 0.46);
+    vec3 deepAmethystLinear = vec3(0.14, 0.045, 0.18);
+    vec3 champagneLinear = vec3(1.0, 0.64, 0.38);
+    vec3 pearlLinear = vec3(1.0, 0.91, 0.95);
 
-    // Studio key specular highlights (top-left & bottom-right crystal bevels)
-    vec3 L1 = normalize(vec3(-0.65, 0.75, 0.85));
+    float coreGlow = exp(-length(vLocalPos.xy * vec2(0.95, 1.08)) * 1.45);
+    float heartCaustic = pow(max(ndotv, 0.0), 2.4) * exp(-length(vLocalPos.xy - vec2(0.0, 0.08)) * 1.8);
+
+    vec3 body = mix(
+      transmitted + deepAmethystLinear * 0.32,
+      roseQuartzLinear * 0.52 + champagneLinear * 0.16,
+      coreGlow * 0.56
+    );
+    body += champagneLinear * heartCaustic * (0.22 + uHover * 0.26);
+
+    // Polished GGX studio specular highlights with normal-variance anti-aliasing
+    vec3 L1 = normalize(vec3(-0.62, 0.76, 0.88));
     vec3 H1 = normalize(L1 + V);
-    float spec1 = pow(max(dot(N, H1), 0.0), 68.0);
+    float specKey = distributionGGX(N, H1, 0.095) * max(dot(N, L1), 0.0) * 0.26;
+    float specKeyCoat = distributionGGX(N, H1, 0.24) * max(dot(N, L1), 0.0) * 0.16;
 
-    vec3 L2 = normalize(vec3(0.75, -0.42, 0.75));
+    vec3 L2 = normalize(vec3(0.74, -0.44, 0.78));
     vec3 H2 = normalize(L2 + V);
-    float spec2 = pow(max(dot(N, H2), 0.0), 52.0);
+    float specFill = distributionGGX(N, H2, 0.125) * max(dot(N, L2), 0.0) * 0.22;
+
+    vec3 L3 = normalize(vec3(0.05, 0.92, -0.45));
+    vec3 H3 = normalize(L3 + V);
+    float specTopRim = distributionGGX(N, H3, 0.18) * max(dot(N, L3) + 0.35, 0.0) * 0.14;
 
     vec3 color = body;
-    color += mix(softPink, pearlWhite, 0.55) * fresnel * (0.85 + uHover * 0.4);
-    color += pearlWhite * rimCrisp * (1.25 + uHover * 0.55);
-    color += pearlWhite * spec1 * 1.4;
-    color += champagne * spec2 * 1.25;
-    color += champagne * (0.14 + uHover * 0.28 + uDissolve * 1.2);
+    color += mix(roseQuartzLinear, pearlLinear, 0.62) * fresnel * (0.68 + uHover * 0.36);
+    color += pearlLinear * rimCrisp * (0.95 + uHover * 0.52);
+    color += pearlLinear * min(specKey + specKeyCoat, 2.4);
+    color += champagneLinear * min(specFill + specTopRim, 1.85);
+    color += champagneLinear * (uHover * 0.18 + uDissolve * 1.15);
 
-    float alpha = clamp(0.86 + fresnel * 0.14, 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.0, uDissolve));
+    float alpha = clamp(0.88 + fresnel * 0.12, 0.0, 1.0) * (1.0 - smoothstep(0.45, 1.0, uDissolve));
     gl_FragColor = vec4(color, alpha);
   }
 `;
@@ -144,10 +245,11 @@ const flareFrag = /* glsl */ `
   void main() {
     vec2 p = (vUv - 0.5) * 2.0;
     float r = length(p);
+    float aa = max(fwidth(p.x), 0.025);
     float core = exp(-r * r * 30.0);
-    float h = exp(-abs(p.y) * 28.0) * exp(-abs(p.x) * 3.2);
-    float v = exp(-abs(p.x) * 28.0) * exp(-abs(p.y) * 3.2);
-    float a = (core * 1.3 + (h + v) * 0.8) * smoothstep(1.0, 0.7, r) * uIntensity;
+    float h = exp(-abs(p.y) / max(0.036, aa)) * exp(-abs(p.x) * 3.2);
+    float v = exp(-abs(p.x) / max(0.036, aa)) * exp(-abs(p.y) * 3.2);
+    float a = (core * 1.25 + (h + v) * 0.75) * smoothstep(1.0, 0.68, r) * uIntensity;
     gl_FragColor = vec4(uColor * a, clamp(a, 0.0, 1.0));
   }
 `;
@@ -173,16 +275,18 @@ export function GlassHeart() {
   const dissolveProgress = useRef(0);
   const transitionDoneRef = useRef(false);
 
-  const { camera } = useThree();
+  const { gl } = useThree();
   const sceneState = useUniverseStore((s) => s.sceneState);
   const enterUniverse = useUniverseStore((s) => s.enterUniverse);
   const setSceneState = useUniverseStore((s) => s.setSceneState);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const bgTexture = useTexture(resolveEnvAssetUrl('welcome-waves.webp'));
-  bgTexture.colorSpace = THREE.SRGBColorSpace;
+  const softParticleTex = useMemo(() => getSoftParticleTexture(), []);
 
-  const heartGeometry = useMemo(() => createSculptedHeartGeometry(), []);
+  useEffect(() => {
+    configureHighQualityTexture(bgTexture, gl);
+  }, [bgTexture, gl]);
 
   const uniforms = useMemo(
     () => ({
@@ -195,11 +299,11 @@ export function GlassHeart() {
   );
 
   const flareUniforms1 = useMemo(
-    () => ({ uColor: { value: new THREE.Color('#FFF5F8') }, uIntensity: { value: 1.05 } }),
+    () => ({ uColor: { value: new THREE.Color('#FFF5F8') }, uIntensity: { value: 0.95 } }),
     [],
   );
   const flareUniforms2 = useMemo(
-    () => ({ uColor: { value: new THREE.Color('#FFD6B5') }, uIntensity: { value: 0.9 } }),
+    () => ({ uColor: { value: new THREE.Color('#FFD6B5') }, uIntensity: { value: 0.82 } }),
     [],
   );
 
@@ -288,8 +392,6 @@ export function GlassHeart() {
       const pMat = burstPointsRef.current.material as THREE.PointsMaterial;
       pMat.opacity = Math.max(0, 1 - dissolveProgress.current * 0.95);
     }
-
-    void camera;
   });
 
   if (sceneState === 'universe') return null;
@@ -311,8 +413,8 @@ export function GlassHeart() {
       >
         <pointLight ref={coreLightRef} color="#F1B6D0" intensity={2.6} distance={6} />
 
-        {/* Sculpted Crystal Heart */}
-        <mesh geometry={heartGeometry}>
+        {/* C-infinity Sculpted Crystal Heart */}
+        <mesh geometry={sharedHeartGeometry}>
           <shaderMaterial
             ref={shaderRef}
             vertexShader={crystalHeartVert}
@@ -323,9 +425,8 @@ export function GlassHeart() {
           />
         </mesh>
 
-        {/* Optical crystal rim star-flares matching Reference 2 */}
-        <mesh position={[0.66, 0.42, 0.45]}>
-          <planeGeometry args={[0.55, 0.55]} />
+        {/* Optical crystal rim star-flares */}
+        <mesh position={[0.68, 0.44, 0.48]} scale={0.54} geometry={sharedFlarePlaneGeo}>
           <shaderMaterial
             vertexShader={flareVert}
             fragmentShader={flareFrag}
@@ -335,8 +436,7 @@ export function GlassHeart() {
             depthWrite={false}
           />
         </mesh>
-        <mesh position={[-0.78, 0.25, 0.4]}>
-          <planeGeometry args={[0.42, 0.42]} />
+        <mesh position={[-0.78, 0.25, 0.42]} scale={0.42} geometry={sharedFlarePlaneGeo}>
           <shaderMaterial
             vertexShader={flareVert}
             fragmentShader={flareFrag}
@@ -359,8 +459,9 @@ export function GlassHeart() {
             />
           </bufferGeometry>
           <pointsMaterial
+            map={softParticleTex}
             color="#FFD6B5"
-            size={0.095}
+            size={0.13}
             transparent
             opacity={0.95}
             blending={THREE.AdditiveBlending}

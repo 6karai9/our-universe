@@ -37,11 +37,12 @@ const bgStarsFragment = /* glsl */ `
     float d = length(p);
     if (d > 0.5) discard;
 
-    // Soft classic circular core with tiny cross hint
+    // Smooth anti-aliased radial fade + delicate cross hint
+    float edgeMask = smoothstep(0.5, 0.34, d);
     float core = exp(-d * 10.0);
-    float crossHint = exp(-abs(p.x) * 26.0) * exp(-abs(p.y) * 6.0)
-                    + exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 6.0);
-    float glow = core + crossHint * 0.35;
+    float crossHint = exp(-abs(p.x) * 24.0) * exp(-abs(p.y) * 6.0)
+                    + exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 6.0);
+    float glow = (core + crossHint * 0.35) * edgeMask;
 
     gl_FragColor = vec4(vColor, glow * vAlpha * 0.85);
   }
@@ -94,16 +95,17 @@ function StarStratum({ count, zRange, parallaxMultiplier, sizeRange }: StarStrat
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2.5) },
     }),
     [],
   );
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, gl }) => {
     if (document.hidden) return;
     const { pointer, scrollOffset } = motionState;
     if (matRef.current) {
       matRef.current.uniforms.uTime.value = clock.getElapsedTime();
+      matRef.current.uniforms.uPixelRatio.value = gl.getPixelRatio();
     }
     if (pointsRef.current) {
       const mobileScale = isMobile ? 0.35 : 1.0;

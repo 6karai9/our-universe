@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,6 +6,9 @@ import { skyVertexShader, skyFragmentShader } from '../../../shaders/skyShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
 import { motionState } from '../../../utils/motionState';
 import { resolveEnvAssetUrl } from '../../../utils/envPaths';
+import { configureHighQualityTexture } from '../../../utils/textureQuality';
+
+const sharedSkyPlaneGeo = new THREE.PlaneGeometry(1, 1);
 
 export function getCoverPlaneDimensions(
   fovDeg: number,
@@ -28,13 +31,14 @@ export function getCoverPlaneDimensions(
 
 export function SkyDome() {
   const matRef = useRef<THREE.ShaderMaterial>(null);
-  const { size, camera } = useThree();
+  const { size, camera, gl } = useThree();
   const isMobile = useUniverseStore((s) => s.isMobile);
 
   const plateTexture = useTexture(resolveEnvAssetUrl('universe-plate.webp'));
-  plateTexture.colorSpace = THREE.SRGBColorSpace;
-  plateTexture.minFilter = THREE.LinearFilter;
-  plateTexture.magFilter = THREE.LinearFilter;
+
+  useEffect(() => {
+    configureHighQualityTexture(plateTexture, gl);
+  }, [plateTexture, gl]);
 
   const uniforms = useMemo(
     () => ({
@@ -65,8 +69,7 @@ export function SkyDome() {
   });
 
   return (
-    <mesh position={[0, 1.0, -26]} scale={planeScale}>
-      <planeGeometry args={[1, 1]} />
+    <mesh position={[0, 1.0, -26]} scale={planeScale} geometry={sharedSkyPlaneGeo}>
       <shaderMaterial
         ref={matRef}
         vertexShader={skyVertexShader}

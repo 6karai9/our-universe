@@ -27,13 +27,13 @@ export function StarPopupCard() {
   if (left + cardSize + padding > vw) {
     left = hoveredProjection.x - cardSize - 26;
   }
-  left = Math.max(padding, Math.min(vw - cardSize - padding, left));
+  left = Math.round(Math.max(padding, Math.min(vw - cardSize - padding, left)));
 
   let top = hoveredProjection.y - 18;
   if (top + cardSize + padding > vh) {
     top = vh - cardSize - padding;
   }
-  top = Math.max(padding + 44, top);
+  top = Math.round(Math.max(padding + 44, top));
 
   return (
     <div
@@ -56,6 +56,8 @@ export function StarPopupCard() {
           alt={memory.title}
           className="star-popup__image"
           loading="eager"
+          decoding="async"
+          draggable={false}
         />
         <div className="star-popup__scrim" />
 

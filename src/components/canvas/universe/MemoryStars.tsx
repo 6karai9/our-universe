@@ -4,11 +4,12 @@ import * as THREE from 'three';
 import { memoryStarVertexShader, memoryStarFragmentShader } from '../../../shaders/starShader';
 import { useUniverseStore } from '../../../store/useUniverseStore';
 import { motionState } from '../../../utils/motionState';
+import { getSoftParticleTexture } from '../../../utils/textureQuality';
 import type { MemoryItem } from '../../../types/memory';
 
 // Shared geometries across all memory star instances to minimize GPU allocations
 const sharedStarPlaneGeo = new THREE.PlaneGeometry(1.35, 1.35);
-const sharedSparkSphereGeo = new THREE.SphereGeometry(0.028, 8, 8);
+const sharedSparkSphereGeo = new THREE.SphereGeometry(0.028, 28, 22);
 
 interface SingleMemoryStarProps {
   memory: MemoryItem;
@@ -209,8 +210,9 @@ export function MemoryStars() {
     () => [...memories].sort((a, b) => a.position.x - b.position.x),
     [memories],
   );
+  const softParticleTex = useMemo(() => getSoftParticleTexture(), []);
 
-  const arcSegments = 24;
+  const arcSegments = 64;
   const pairCount = Math.max(0, sortedMemories.length - 1);
   const beadsPerArc = 5;
 
@@ -224,7 +226,7 @@ export function MemoryStars() {
   );
 
   useFrame(({ clock }) => {
-    if (sortedMemories.length < 2) return;
+    if (document.hidden || sortedMemories.length < 2) return;
     const t = clock.getElapsedTime();
     const attr = lineGeoRef.current?.attributes.position as THREE.BufferAttribute | undefined;
     const beadAttr = beadPointsRef.current?.attributes.position as THREE.BufferAttribute | undefined;
@@ -316,10 +318,11 @@ export function MemoryStars() {
               />
             </bufferGeometry>
             <pointsMaterial
+              map={softParticleTex}
               color="#FFF5F8"
-              size={0.075}
+              size={0.105}
               transparent
-              opacity={0.78}
+              opacity={0.84}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
             />

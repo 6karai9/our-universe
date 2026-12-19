@@ -30,7 +30,7 @@ export function MemoriesSection() {
                 setSelectedMemory(mem.id);
               }}
             >
-              <img src={mem.image} alt={mem.title} loading="lazy" />
+              <img src={mem.image} alt={mem.title} loading="lazy" decoding="async" draggable={false} />
               <div className="memories-grid__info">
                 {mem.date && <span>{mem.date}</span>}
                 <strong>{mem.title}</strong>

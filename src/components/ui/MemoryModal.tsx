@@ -12,6 +12,13 @@ export function MemoryModal() {
 
   useEffect(() => {
     if (!memory) return;
+    if (memories.length > 1) {
+      const idx = memories.findIndex((m) => m.id === memory.id);
+      const prevImg = new window.Image();
+      prevImg.src = memories[(idx - 1 + memories.length) % memories.length].image;
+      const nextImg = new window.Image();
+      nextImg.src = memories[(idx + 1) % memories.length].image;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedMemory(null);
       if (e.key === 'ArrowRight') navigateSelectedMemory('next');
@@ -19,7 +26,7 @@ export function MemoryModal() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [memory, setSelectedMemory, navigateSelectedMemory]);
+  }, [memory, memories, setSelectedMemory, navigateSelectedMemory]);
 
   if (!memory) return null;
 
@@ -43,29 +50,34 @@ export function MemoryModal() {
           <X size={20} strokeWidth={1.6} />
         </button>
 
-        {memories.length > 1 && (
-          <>
-            <button
-              type="button"
-              className="memory-modal__nav memory-modal__nav--prev"
-              onClick={() => navigateSelectedMemory('prev')}
-              aria-label="Предыдущее фото"
-            >
-              <ChevronLeft size={22} strokeWidth={1.6} />
-            </button>
-            <button
-              type="button"
-              className="memory-modal__nav memory-modal__nav--next"
-              onClick={() => navigateSelectedMemory('next')}
-              aria-label="Следующее фото"
-            >
-              <ChevronRight size={22} strokeWidth={1.6} />
-            </button>
-          </>
-        )}
-
         <div className="memory-modal__media">
-          <img src={memory.image} alt={memory.title} className="memory-modal__img" />
+          <img
+            src={memory.image}
+            alt={memory.title}
+            className="memory-modal__img"
+            decoding="sync"
+            draggable={false}
+          />
+          {memories.length > 1 && (
+            <>
+              <button
+                type="button"
+                className="memory-modal__nav memory-modal__nav--prev"
+                onClick={() => navigateSelectedMemory('prev')}
+                aria-label="Предыдущее фото"
+              >
+                <ChevronLeft size={22} strokeWidth={1.6} />
+              </button>
+              <button
+                type="button"
+                className="memory-modal__nav memory-modal__nav--next"
+                onClick={() => navigateSelectedMemory('next')}
+                aria-label="Следующее фото"
+              >
+                <ChevronRight size={22} strokeWidth={1.6} />
+              </button>
+            </>
+          )}
         </div>
 
         <div className="memory-modal__body">

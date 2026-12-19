@@ -50,6 +50,7 @@ function CameraController() {
 }
 
 export function Experience() {
+  const isMobile = useUniverseStore((s) => s.isMobile);
   const setIsMobile = useUniverseStore((s) => s.setIsMobile);
   const setHoveredMemory = useUniverseStore((s) => s.setHoveredMemory);
 
@@ -86,17 +87,21 @@ export function Experience() {
   return (
     <div className="canvas-wrapper">
       <Canvas
-        dpr={[1, 2]}
+        dpr={isMobile ? [1, 2] : [1, 2.5]}
         camera={{ position: [0, 0.25, 5.8], fov: 48, near: 0.1, far: 120 }}
         gl={{
-          antialias: true,
+          antialias: false,
           alpha: false,
+          stencil: false,
+          depth: true,
           powerPreference: 'high-performance',
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.0,
+          outputColorSpace: THREE.SRGBColorSpace,
+          toneMapping: THREE.NeutralToneMapping,
+          toneMappingExposure: 1.02,
         }}
         onPointerMissed={() => setHoveredMemory(null)}
         onCreated={({ gl }) => {
+          gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.domElement.addEventListener('webglcontextlost', (e) => {
             e.preventDefault();
           });
