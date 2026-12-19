@@ -15,33 +15,42 @@
 
 .welcome-cta {
   position: absolute;
-  left: 50%;
-  top: 58%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  top: 52.0%;
+  margin-inline: auto;
+  width: fit-content;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   animation: fadeInUp 1.4s ease forwards;
 }
 
 .welcome-line {
   width: 1px;
-  height: 36px;
-  background: linear-gradient(to bottom, rgba(255, 245, 248, 0.25), rgba(255, 245, 248, 0.85));
+  height: 30px;
+  background: linear-gradient(to bottom, rgba(255, 248, 250, 0.22), rgba(255, 248, 250, 0.72));
 }
 
 .welcome-text {
   font-family: var(--font-sans);
-  font-weight: 300;
-  font-size: 0.94rem;
-  letter-spacing: 0.04em;
-  color: rgba(255, 245, 248, 0.92);
-  text-shadow: 0 2px 18px rgba(16, 26, 56, 0.72);
+  font-weight: 400;
+  font-size: 0.91rem;
+  letter-spacing: 0.025em;
+  color: rgba(255, 250, 252, 0.95);
+  text-shadow: 0 1px 12px rgba(28, 22, 54, 0.58), 0 0 22px rgba(46, 30, 68, 0.35);
   white-space: nowrap;
 }
 
 .welcome-arrow {
-  color: rgba(255, 245, 248, 0.86);
+  color: rgba(255, 250, 252, 0.86);
   animation: floatDown 2.2s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+  .welcome-cta {
+    top: 50.4%;
+    gap: 8px;
+  }
 }

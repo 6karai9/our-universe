@@ -1,4 +1,3 @@
-import { ArrowDown } from 'lucide-react';
 import { useUniverseStore } from '../../store/useUniverseStore';
 
 export function WelcomeOverlay() {
@@ -26,7 +25,22 @@ export function WelcomeOverlay() {
       <div className="welcome-cta">
         <span className="welcome-line" />
         <p className="welcome-text">Нажмите, чтобы войти</p>
-        <ArrowDown className="welcome-arrow" size={18} strokeWidth={1.3} />
+        <svg
+          className="welcome-arrow"
+          width="16"
+          height="24"
+          viewBox="0 0 16 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M8 1v20M2.5 15.5L8 21l5.5-5.5"
+            stroke="currentColor"
+            strokeWidth="1.15"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </div>
     </div>
   );

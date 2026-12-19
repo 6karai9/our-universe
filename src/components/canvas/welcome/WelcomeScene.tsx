@@ -10,6 +10,7 @@ import { OrbitLines } from './OrbitLines';
 export function WelcomeScene() {
   const groupRef = useRef<THREE.Group>(null);
   const heartWrapRef = useRef<THREE.Group>(null);
+  const orbitWrapRef = useRef<THREE.Group>(null);
   const dropletsGroupRef = useRef<THREE.Group>(null);
   const sceneState = useUniverseStore((s) => s.sceneState);
   const isMobile = useUniverseStore((s) => s.isMobile);
@@ -67,13 +68,16 @@ export function WelcomeScene() {
       );
     }
 
-    // Live half-resolution refraction pass excluding the crystal heart & droplets
+    // Live half-resolution refraction pass excluding the crystal heart, orbit ring & droplets
     const heartGroup = heartWrapRef.current;
+    const orbitGroup = orbitWrapRef.current;
     const dropletsGroup = dropletsGroupRef.current;
     const prevHeartVis = heartGroup?.visible ?? true;
+    const prevOrbitVis = orbitGroup?.visible ?? true;
     const prevDropletsVis = dropletsGroup?.visible ?? true;
 
     if (heartGroup) heartGroup.visible = false;
+    if (orbitGroup) orbitGroup.visible = false;
     if (dropletsGroup) dropletsGroup.visible = false;
 
     const prevTarget = gl.getRenderTarget();
@@ -86,6 +90,7 @@ export function WelcomeScene() {
     gl.autoClear = prevAutoClear;
 
     if (heartGroup) heartGroup.visible = prevHeartVis;
+    if (orbitGroup) orbitGroup.visible = prevOrbitVis;
     if (dropletsGroup) dropletsGroup.visible = prevDropletsVis;
   });
 
@@ -95,13 +100,15 @@ export function WelcomeScene() {
 
   return (
     <group ref={groupRef}>
-      <LiquidWaves opacity={isTransitioning ? 0.2 : 1} />
-      <OrbitLines
-        visible={sceneState === 'welcome'}
-        dissolving={isTransitioning}
-        refractTexture={refractFbo.texture}
-        dropletsGroupRef={dropletsGroupRef}
-      />
+      <LiquidWaves opacity={isTransitioning ? 0 : 1} />
+      <group ref={orbitWrapRef}>
+        <OrbitLines
+          visible={sceneState === 'welcome'}
+          dissolving={isTransitioning}
+          refractTexture={refractFbo.texture}
+          dropletsGroupRef={dropletsGroupRef}
+        />
+      </group>
       <GlassHeart refractTexture={refractFbo.texture} heartWrapRef={heartWrapRef} />
     </group>
   );

@@ -10,7 +10,9 @@ import { resolveEnvAssetUrl } from '../../utils/envPaths';
 import { motionState } from '../../utils/motionState';
 import type { ShieldEventDetail } from '../../utils/securityShield';
 
-// Preload Universe environment plate immediately for zero-hitch transitions
+// Preload environment & crystal plates immediately for zero-hitch transitions
+useTexture.preload(resolveEnvAssetUrl('welcome-waves.webp'));
+useTexture.preload(resolveEnvAssetUrl('crystal-heart.png'));
 useTexture.preload(resolveEnvAssetUrl('universe-plate.webp'));
 
 const _desiredLook = new THREE.Vector3();

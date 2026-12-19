@@ -1,140 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useTexture } from '@react-three/drei';
 import * as THREE from 'three';
 import { useUniverseStore } from '../../../store/useUniverseStore';
 import { motionState } from '../../../utils/motionState';
+import { resolveEnvAssetUrl } from '../../../utils/envPaths';
+import { configureHighQualityTexture } from '../../../utils/textureQuality';
+import { evalCrystalHeartPoint, sharedHeartGeometry } from '../../../utils/heartGeometry';
 import {
   crystalHeartVert,
   crystalHeartFrag,
   flareVert,
+  haloFrag,
   flareFrag,
   burstVert,
   burstFrag,
 } from '../../../shaders/crystalHeartShader';
 
-function evalCrystalHeartPoint(theta: number, phi: number, target: THREE.Vector3): THREE.Vector3 {
-  const cp = Math.cos(phi);
-  const sp = Math.sin(phi);
-  const s = cp;
-  const s2 = s * s;
-  const scale = 1.18;
-
-  const x = scale * (0.785 * s * Math.sin(theta) - 0.215 * s2 * Math.sin(3 * theta));
-  const yRaw =
-    0.81 * s * Math.cos(theta) -
-    s2 * (0.305 * Math.cos(2 * theta) + 0.125 * Math.cos(3 * theta) + 0.052 * Math.cos(4 * theta));
-  const yCenterShift = -0.175 * s2;
-  const y = scale * (yRaw - yCenterShift);
-  const z = 0.68 * sp;
-
-  return target.set(x, y, z);
-}
-
-/**
- * Generates a watertight, C-infinity smooth parametric crystal heart manifold
- * with analytical differential-geometry normals, cleft/tip theta concentration,
- * and clamped poles to avoid degenerate zero-area cap triangles.
- */
-function createSculptedHeartGeometry(): THREE.BufferGeometry {
-  const uSegs = 224;
-  const vSegs = 112;
-  const cols = uSegs + 1;
-  const rows = vSegs + 1;
-  const vertexCount = cols * rows;
-
-  const positions = new Float32Array(vertexCount * 3);
-  const normals = new Float32Array(vertexCount * 3);
-  const uvs = new Float32Array(vertexCount * 2);
-  const indices = new Uint32Array(uSegs * vSegs * 6);
-
-  const p = new THREE.Vector3();
-  const ptPlus = new THREE.Vector3();
-  const ptMinus = new THREE.Vector3();
-  const ppPlus = new THREE.Vector3();
-  const ppMinus = new THREE.Vector3();
-  const dTheta = new THREE.Vector3();
-  const dPhi = new THREE.Vector3();
-  const nVec = new THREE.Vector3();
-  const eps = 1e-4;
-  const poleMargin = 1.5e-3;
-  const phiSpan = Math.PI - poleMargin * 2;
-
-  let vIdx = 0;
-  let uvIdx = 0;
-
-  for (let iv = 0; iv <= vSegs; iv += 1) {
-    const v = iv / vSegs;
-    const phi = -Math.PI * 0.5 + poleMargin + v * phiSpan;
-
-    for (let iu = 0; iu <= uSegs; iu += 1) {
-      const u = iu / uSegs;
-      const rawTheta = (iu === uSegs ? 0 : u) * Math.PI * 2;
-      // Concentrate angular samples smoothly near top cleft (0) and bottom tip (pi)
-      const theta = rawTheta - 0.14 * Math.sin(2 * rawTheta);
-
-      evalCrystalHeartPoint(theta, phi, p);
-      positions[vIdx] = p.x;
-      positions[vIdx + 1] = p.y;
-      positions[vIdx + 2] = p.z;
-
-      evalCrystalHeartPoint(theta + eps, phi, ptPlus);
-      evalCrystalHeartPoint(theta - eps, phi, ptMinus);
-      dTheta.subVectors(ptPlus, ptMinus);
-
-      evalCrystalHeartPoint(theta, Math.min(Math.PI * 0.5 - 1e-4, phi + eps), ppPlus);
-      evalCrystalHeartPoint(theta, Math.max(-Math.PI * 0.5 + 1e-4, phi - eps), ppMinus);
-      dPhi.subVectors(ppPlus, ppMinus);
-
-      nVec.crossVectors(dPhi, dTheta);
-      if (nVec.lengthSq() < 1e-12) {
-        nVec.set(0, 0, phi >= 0 ? 1 : -1);
-      } else {
-        nVec.normalize();
-      }
-
-      normals[vIdx] = nVec.x;
-      normals[vIdx + 1] = nVec.y;
-      normals[vIdx + 2] = nVec.z;
-      vIdx += 3;
-
-      uvs[uvIdx] = u;
-      uvs[uvIdx + 1] = v;
-      uvIdx += 2;
-    }
-  }
-
-  let idx = 0;
-  for (let iv = 0; iv < vSegs; iv += 1) {
-    for (let iu = 0; iu < uSegs; iu += 1) {
-      const a = iv * cols + iu;
-      const b = a + 1;
-      const c = (iv + 1) * cols + iu;
-      const d = c + 1;
-
-      indices[idx++] = a;
-      indices[idx++] = c;
-      indices[idx++] = b;
-
-      indices[idx++] = b;
-      indices[idx++] = c;
-      indices[idx++] = d;
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeBoundingSphere();
-  return geo;
-}
-
-const sharedHeartGeometry = createSculptedHeartGeometry();
 const sharedFlarePlaneGeo = new THREE.PlaneGeometry(1, 1);
-const sharedHitSphereGeo = new THREE.SphereGeometry(1.05, 16, 12);
+const sharedHitSphereGeo = new THREE.SphereGeometry(0.66, 16, 12);
 
 const BURST_PARTICLES = 220;
+
+const RIM_GLINTS = [
+  { baseTheta: -0.66, amp: 0.16, speed: 0.85, scale: 0.25, color: '#FFE8D2', baseIntensity: 0.62, phase: 0.2 },
+  { baseTheta: 1.98, amp: 0.16, speed: 0.75, scale: 0.30, color: '#FFE0BA', baseIntensity: 0.72, phase: 1.4 },
+] as const;
 
 interface GlassHeartProps {
   refractTexture: THREE.Texture;
@@ -144,8 +35,8 @@ interface GlassHeartProps {
 export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
   const heartGroupRef = useRef<THREE.Group>(null);
   const frontShaderRef = useRef<THREE.ShaderMaterial>(null);
-  const flare1Ref = useRef<THREE.Mesh>(null);
-  const flare2Ref = useRef<THREE.Mesh>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
+  const glintRefs = useRef<(THREE.Mesh | null)[]>([]);
   const burstPointsRef = useRef<THREE.Points>(null);
 
   const [hovered, setHovered] = useState(false);
@@ -159,28 +50,47 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
   const setSceneState = useUniverseStore((s) => s.setSceneState);
   const isMobile = useUniverseStore((s) => s.isMobile);
 
+  const heartTexture = useTexture(resolveEnvAssetUrl('crystal-heart.png'));
+
+  useEffect(() => {
+    configureHighQualityTexture(heartTexture, gl);
+  }, [heartTexture, gl]);
+
   const uniforms = useMemo(
     () => ({
+      uHeartTexture: { value: heartTexture },
       uBgTexture: { value: refractTexture },
       uTime: { value: 0 },
       uHover: { value: 0 },
       uDissolve: { value: 0 },
+      uPointer: { value: new THREE.Vector2(0, 0) },
     }),
-    [refractTexture],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [heartTexture],
   );
 
   useEffect(() => {
     if (frontShaderRef.current) {
       frontShaderRef.current.uniforms.uBgTexture.value = refractTexture;
+      frontShaderRef.current.uniforms.uHeartTexture.value = heartTexture;
     }
-  }, [refractTexture]);
+  }, [refractTexture, heartTexture]);
 
-  const flareUniforms1 = useMemo(
-    () => ({ uColor: { value: new THREE.Color('#FFF5F8') }, uIntensity: { value: 1.05 } }),
+  const haloUniforms = useMemo(
+    () => ({
+      uColorInner: { value: new THREE.Color('#FFD2B8') },
+      uColorOuter: { value: new THREE.Color('#E88EB8') },
+      uIntensity: { value: 0.26 },
+    }),
     [],
   );
-  const flareUniforms2 = useMemo(
-    () => ({ uColor: { value: new THREE.Color('#FFD6B5') }, uIntensity: { value: 0.9 } }),
+
+  const glintUniforms = useMemo(
+    () =>
+      RIM_GLINTS.map((g) => ({
+        uColor: { value: new THREE.Color(g.color) },
+        uIntensity: { value: g.baseIntensity as number },
+      })),
     [],
   );
 
@@ -254,43 +164,52 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
       frontShaderRef.current.uniforms.uTime.value = t;
       frontShaderRef.current.uniforms.uHover.value = hoverProgress.current;
       frontShaderRef.current.uniforms.uDissolve.value = dissolveProgress.current;
+      frontShaderRef.current.uniforms.uPointer.value.set(pointer.x, pointer.y);
     }
 
     if (heartGroupRef.current) {
-      const heartbeat = 1 + Math.sin(t * 2.1) * 0.022 + Math.sin(t * 4.2) * 0.01;
-      const hoverScale = 1 + hoverProgress.current * 0.12;
+      const heartbeat = 1 + Math.sin(t * 2.0) * 0.016 + Math.sin(t * 4.0) * 0.007;
+      const hoverScale = 1 + hoverProgress.current * 0.08;
       const dissolveScale = isTransitioning ? 1 + dissolveProgress.current * 1.15 : 1;
-      const baseScale = isMobile ? 0.54 : 0.63;
+      const baseScale = isMobile ? 0.78 : 1.0;
       heartGroupRef.current.scale.setScalar(baseScale * heartbeat * hoverScale * dissolveScale);
 
       heartGroupRef.current.position.y =
-        0.74 + Math.sin(t * 1.3) * 0.05 + (isTransitioning ? dissolveProgress.current * 1.4 : 0);
+        0.788 + Math.sin(t * 1.2) * 0.025 + (isTransitioning ? dissolveProgress.current * 1.4 : 0);
 
       heartGroupRef.current.rotation.y = THREE.MathUtils.damp(
         heartGroupRef.current.rotation.y,
-        pointer.x * 0.22 + Math.sin(t * 0.55) * 0.06,
+        pointer.x * 0.16,
         3.2,
         dt,
       );
       heartGroupRef.current.rotation.x = THREE.MathUtils.damp(
         heartGroupRef.current.rotation.x,
-        -pointer.y * 0.14,
+        -pointer.y * 0.12,
         3.2,
         dt,
       );
     }
 
-    const pulseBeat = 0.85 + 0.15 * Math.sin(t * 2.1) + hoverProgress.current * 0.35;
+    const pulseBeat = 0.90 + 0.10 * Math.sin(t * 2.0) + hoverProgress.current * 0.28;
     const dissolveFade = 1 - THREE.MathUtils.smoothstep(dissolveProgress.current, 0.25, 0.9);
-    if (flare1Ref.current) {
-      flare1Ref.current.quaternion.copy(camera.quaternion);
-      flareUniforms1.uIntensity.value =
-        (1.0 + Math.max(0, -pointer.x) * 0.35) * pulseBeat * dissolveFade;
+
+    if (haloRef.current) {
+      haloRef.current.quaternion.copy(camera.quaternion);
+      haloUniforms.uIntensity.value = 0.26 * pulseBeat * dissolveFade;
     }
-    if (flare2Ref.current) {
-      flare2Ref.current.quaternion.copy(camera.quaternion);
-      flareUniforms2.uIntensity.value =
-        (0.86 + Math.max(0, pointer.x) * 0.35) * pulseBeat * dissolveFade;
+
+    for (let i = 0; i < RIM_GLINTS.length; i += 1) {
+      const g = RIM_GLINTS[i];
+      const theta = g.baseTheta + Math.sin(t * g.speed + g.phase) * g.amp + pointer.x * 0.15;
+      const twinkle = 0.72 + 0.28 * Math.sin(t * 2.2 + g.phase);
+      const mesh = glintRefs.current[i];
+      if (mesh) {
+        evalCrystalHeartPoint(theta, 0, mesh.position);
+        mesh.scale.setScalar(g.scale * twinkle);
+        mesh.quaternion.copy(camera.quaternion);
+      }
+      glintUniforms[i].uIntensity.value = g.baseIntensity * twinkle * pulseBeat * dissolveFade;
     }
 
     if (burstShaderRef.current && isTransitioning) {
@@ -304,10 +223,10 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
   return (
     <group>
       <group ref={heartWrapRef}>
-        <group ref={heartGroupRef} position={[0, 0.58, 0]}>
+        <group ref={heartGroupRef} position={[0, 0.788, 0]}>
           <mesh
-            position={[0, 0.05, 0]}
-            scale={[1.05, 0.98, 0.68]}
+            position={[0, 0.02, 0.05]}
+            scale={[1.05, 0.96, 0.55]}
             geometry={sharedHitSphereGeo}
             onPointerOver={(e) => {
               e.stopPropagation();
@@ -322,7 +241,26 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
             <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false} />
           </mesh>
 
-          {/* C-infinity Sculpted Crystal Heart */}
+          {/* Subtle warm rose-champagne atmospheric back-glow */}
+          <mesh
+            ref={haloRef}
+            position={[0, 0.02, -0.08]}
+            scale={[1.85, 1.65, 1]}
+            geometry={sharedFlarePlaneGeo}
+            renderOrder={1}
+            raycast={() => null}
+          >
+            <shaderMaterial
+              vertexShader={flareVert}
+              fragmentShader={haloFrag}
+              uniforms={haloUniforms}
+              transparent
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+
+          {/* 3D Sculpted Reference Optical-Plate Crystal Heart */}
           <mesh geometry={sharedHeartGeometry} renderOrder={2} raycast={() => null}>
             <shaderMaterial
               ref={frontShaderRef}
@@ -334,41 +272,28 @@ export function GlassHeart({ refractTexture, heartWrapRef }: GlassHeartProps) {
             />
           </mesh>
 
-          {/* Optical crystal rim star-flares */}
-          <mesh
-            ref={flare1Ref}
-            position={[0.68, 0.44, 0.48]}
-            scale={0.54}
-            geometry={sharedFlarePlaneGeo}
-            renderOrder={3}
-            raycast={() => null}
-          >
-            <shaderMaterial
-              vertexShader={flareVert}
-              fragmentShader={flareFrag}
-              uniforms={flareUniforms1}
-              transparent
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh
-            ref={flare2Ref}
-            position={[-0.78, 0.25, 0.42]}
-            scale={0.42}
-            geometry={sharedFlarePlaneGeo}
-            renderOrder={3}
-            raycast={() => null}
-          >
-            <shaderMaterial
-              vertexShader={flareVert}
-              fragmentShader={flareFrag}
-              uniforms={flareUniforms2}
-              transparent
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </mesh>
+          {/* Delicate dynamic rim star-glints */}
+          {RIM_GLINTS.map((g, idx) => (
+            <mesh
+              key={idx}
+              ref={(el) => {
+                glintRefs.current[idx] = el;
+              }}
+              scale={g.scale}
+              geometry={sharedFlarePlaneGeo}
+              renderOrder={3}
+              raycast={() => null}
+            >
+              <shaderMaterial
+                vertexShader={flareVert}
+                fragmentShader={flareFrag}
+                uniforms={glintUniforms[idx]}
+                transparent
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+              />
+            </mesh>
+          ))}
         </group>
       </group>
 
