@@ -13,7 +13,7 @@ description: >-
    ```powershell
    npm.cmd run build
    ```
-   Ensure `dist/index.html` uses relative `./assets/...` paths and all files in `public/images/memories/` appear in `dist/images/memories/`.
+   Ensure `dist/index.html` uses relative `./assets/...` paths, `dist/images/memories/` does NOT exist (raw photos stripped), and every photo in `public/images/memories/` has a corresponding encrypted `.bin` chunk in `dist/assets/vault/`.
 
 2. **Commit Locally (Sandboxed)**
    ```powershell

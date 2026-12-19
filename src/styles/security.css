@@ -1,0 +1,120 @@
+/* ==================== PHOTO & ANTI-SCREENSHOT PROTECTION ==================== */
+html,
+body,
+#root,
+canvas,
+.protected-photo {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.protected-photo {
+  position: relative;
+  overflow: hidden;
+}
+
+.protected-photo--cover {
+  width: 100%;
+  height: 100%;
+}
+
+.protected-photo--contain {
+  min-width: 180px;
+  min-height: 180px;
+  max-width: min(880px, 92vw);
+  max-height: 86vh;
+}
+
+.protected-photo__canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.protected-photo__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: auto;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.015) 0%, transparent 65%),
+    linear-gradient(135deg, rgba(255, 214, 181, 0.01) 0%, rgba(16, 26, 56, 0.015) 100%);
+}
+
+/* ==================== PRIVACY SHIELD OVERLAY ==================== */
+.privacy-shield {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  padding: 24px;
+  place-items: center;
+  background: rgba(10, 16, 36, 0.96);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  cursor: pointer;
+}
+
+.privacy-shield__card {
+  max-width: 380px;
+  padding: 28px 26px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 245, 248, 0.2);
+  background: rgba(16, 26, 56, 0.85);
+  box-shadow: 0 24px 60px rgba(4, 8, 20, 0.72);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.privacy-shield__icon {
+  color: var(--champagne);
+}
+
+.privacy-shield__title {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  color: var(--pearl);
+}
+
+.privacy-shield__desc {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(255, 245, 248, 0.78);
+}
+
+html.privacy-shield-active .protected-photo,
+html.privacy-shield-active .memory-modal__media,
+html.privacy-shield-active .star-popup,
+html.privacy-shield-active .memories-grid {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  filter: blur(36px) brightness(0) !important;
+  transition: none !important;
+}
+
+html.privacy-shield-active .privacy-shield {
+  display: grid;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    display: none !important;
+    visibility: hidden !important;
+    background: #000 !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .protected-photo--contain {
+    max-width: 94vw;
+    max-height: 84vh;
+  }
+}

@@ -1,5 +1,6 @@
 import { Image } from 'lucide-react';
 import { useUniverseStore } from '../../../store/useUniverseStore';
+import { ProtectedPhoto } from '../ProtectedPhoto';
 
 export function MemoriesSection() {
   const memories = useUniverseStore((s) => s.memories);
@@ -31,7 +32,7 @@ export function MemoriesSection() {
                 setSelectedMemory(mem.id);
               }}
             >
-              <img src={mem.image} alt="" loading="lazy" decoding="async" draggable={false} />
+              <ProtectedPhoto memory={mem} fit="cover" />
             </button>
           ))}
         </div>

@@ -92,15 +92,14 @@
   box-shadow: 0 0 24px rgba(241, 182, 208, 0.3);
 }
 
-.memories-grid__card img {
+.memories-grid__card .protected-photo {
   width: 100%;
   height: 100%;
-  object-fit: cover;
   display: block;
   transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.memories-grid__card:hover img {
+.memories-grid__card:hover .protected-photo {
   transform: scale(1.04);
 }
 

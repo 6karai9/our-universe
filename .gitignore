@@ -6,6 +6,13 @@ dist/
 dist-ssr/
 *.local
 
+# Secrets & certificates
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json

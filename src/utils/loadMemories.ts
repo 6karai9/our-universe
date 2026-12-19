@@ -1,6 +1,5 @@
-import { memoryFiles } from 'virtual:memories-manifest';
-import metadataList from '../data/memories.json';
-import type { MemoryItem, MemoryMetadata, MemoryPosition } from '../types/memory';
+import { vaultEntries } from 'virtual:memories-manifest';
+import type { MemoryItem, MemoryPosition } from '../types/memory';
 
 const GLOW_PALETTE = ['#FFD6B5', '#F1B6D0', '#FFF5F8', '#B9A1D5'];
 
@@ -18,8 +17,8 @@ function seededRandom(seed: number): number {
   return x - Math.floor(x);
 }
 
-function generateNaturalPosition(file: string, index: number, total: number): MemoryPosition {
-  const seed = hashString(file);
+function generateNaturalPosition(seedKey: string, index: number, total: number): MemoryPosition {
+  const seed = hashString(seedKey);
   const spread = total > 1 ? index / (total - 1) : 0.5;
   // Distribute across the upper sky arc (-7.5 to +7.5 X, 1.4 to 4.9 Y)
   const baseX = (spread - 0.5) * 14.5 + (seededRandom(seed + 1) - 0.5) * 1.8;
@@ -35,45 +34,31 @@ function generateNaturalPosition(file: string, index: number, total: number): Me
   };
 }
 
-export function resolveMemoryImageUrl(filename: string): string {
-  const base = import.meta.env.BASE_URL || './';
-  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
-  return `${normalizedBase}images/memories/${encodeURIComponent(filename)}`;
-}
-
 /**
- * Dynamically builds the interactive stars list purely from files currently
- * present in `public/images/memories/`.
+ * Dynamically builds the interactive stars list purely from encrypted vault entries
+ * derived from `public/images/memories/`.
  * If the folder is empty, returns [] so zero interactive stars appear.
  */
 export function loadMemories(): MemoryItem[] {
-  if (!memoryFiles || memoryFiles.length === 0) {
+  if (!vaultEntries || vaultEntries.length === 0) {
     return [];
   }
 
-  const typedMetadata = metadataList as MemoryMetadata[];
-  const byFile = new Map<string, MemoryMetadata>();
-  for (const item of typedMetadata) {
-    if (item.file) {
-      byFile.set(item.file.toLowerCase(), item);
-    }
-  }
-
-  return memoryFiles.map((file, index) => {
-    const meta = byFile.get(file.toLowerCase());
-    const seed = hashString(file);
-    const position = meta?.position ?? generateNaturalPosition(file, index, memoryFiles.length);
-    const size = meta?.size ?? 0.92 + seededRandom(seed + 4) * 0.36;
-    const glowColor = meta?.glowColor ?? GLOW_PALETTE[seed % GLOW_PALETTE.length];
+  return vaultEntries.map((entry, index) => {
+    const seedKey = `${entry.id}:${entry.vaultFile}`;
+    const seed = hashString(seedKey);
+    const position = entry.position ?? generateNaturalPosition(seedKey, index, vaultEntries.length);
+    const size = entry.size ?? 0.92 + seededRandom(seed + 4) * 0.36;
+    const glowColor = entry.glowColor ?? GLOW_PALETTE[seed % GLOW_PALETTE.length];
 
     // Parallax factor scales inversely with depth (closer stars move slightly more)
     const normalizedDepth = Math.min(1, Math.max(0, (Math.abs(position.z) - 2) / 6));
     const parallaxFactor = 1.25 - normalizedDepth * 0.55;
 
     return {
-      id: meta?.id ?? `memory-${String(index + 1).padStart(3, '0')}`,
-      file,
-      image: resolveMemoryImageUrl(file),
+      id: entry.id,
+      vaultFile: entry.vaultFile,
+      ivHex: entry.ivHex,
       position,
       size,
       glowColor,

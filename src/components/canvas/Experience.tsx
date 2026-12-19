@@ -94,6 +94,7 @@ export function Experience() {
           alpha: false,
           stencil: false,
           depth: true,
+          preserveDrawingBuffer: false,
           powerPreference: 'high-performance',
           outputColorSpace: THREE.SRGBColorSpace,
           toneMapping: THREE.NeutralToneMapping,

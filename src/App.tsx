@@ -3,6 +3,7 @@ import { Experience } from './components/canvas/Experience';
 import { WelcomeOverlay } from './components/ui/WelcomeOverlay';
 import { Navigation } from './components/ui/Navigation';
 import { StarPopupCard } from './components/ui/StarPopupCard';
+import { PrivacyShield } from './components/ui/PrivacyShield';
 import { useUniverseStore } from './store/useUniverseStore';
 
 const MemoryModal = lazy(() =>
@@ -24,6 +25,7 @@ export function App() {
         {selectedMemoryId && <MemoryModal />}
         {activeSection !== 'universe' && <SectionDrawer />}
       </Suspense>
+      <PrivacyShield />
     </main>
   );
 }

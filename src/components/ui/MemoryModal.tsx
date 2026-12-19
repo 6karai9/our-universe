@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useUniverseStore } from '../../store/useUniverseStore';
+import { loadMemoryBitmap } from '../../utils/photoVault';
+import { ProtectedPhoto } from './ProtectedPhoto';
 
 export function MemoryModal() {
   const memories = useUniverseStore((s) => s.memories);
@@ -14,10 +16,8 @@ export function MemoryModal() {
     if (!memory) return;
     if (memories.length > 1) {
       const idx = memories.findIndex((m) => m.id === memory.id);
-      const prevImg = new window.Image();
-      prevImg.src = memories[(idx - 1 + memories.length) % memories.length].image;
-      const nextImg = new window.Image();
-      nextImg.src = memories[(idx + 1) % memories.length].image;
+      void loadMemoryBitmap(memories[(idx - 1 + memories.length) % memories.length]).catch(() => {});
+      void loadMemoryBitmap(memories[(idx + 1) % memories.length]).catch(() => {});
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSelectedMemory(null);
@@ -51,13 +51,11 @@ export function MemoryModal() {
         </button>
 
         <div className="memory-modal__media">
-          <img
+          <ProtectedPhoto
             key={memory.id}
-            src={memory.image}
-            alt=""
+            memory={memory}
+            fit="contain"
             className="memory-modal__img"
-            decoding="sync"
-            draggable={false}
           />
           {memories.length > 1 && (
             <>

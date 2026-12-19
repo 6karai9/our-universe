@@ -2,10 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
-const REF_UNIVERSE =
-  'C:/Users/USER/.gemini/antigravity/brain/05353948-0de1-453a-9be9-28643583281f/.user_uploaded/media_1797673115866_08d69f2b.jpg';
-const REF_WELCOME =
-  'C:/Users/USER/.gemini/antigravity/brain/05353948-0de1-453a-9be9-28643583281f/.user_uploaded/media_1797673115873_7b0847ad.jpg';
+const REF_UNIVERSE = process.argv[2] || process.env.REF_UNIVERSE;
+const REF_WELCOME = process.argv[3] || process.env.REF_WELCOME;
+
+if (!REF_UNIVERSE || !REF_WELCOME) {
+  console.error(
+    'Usage: node scripts/prepare-assets.mjs <universe-reference-image> <welcome-reference-image>',
+  );
+  process.exit(1);
+}
 
 const ENV_DIR = path.resolve('public/images/env');
 const MEMORIES_DIR = path.resolve('public/images/memories');

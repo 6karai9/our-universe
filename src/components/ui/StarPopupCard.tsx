@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Heart, X } from 'lucide-react';
 import { useUniverseStore } from '../../store/useUniverseStore';
+import { hasCachedBitmap, preloadMemories } from '../../utils/photoVault';
+import { ProtectedPhoto } from './ProtectedPhoto';
 import type { MemoryItem } from '../../types/memory';
-
-const preloadedUrls = new Set<string>();
 
 export function StarPopupCard() {
   const sceneState = useUniverseStore((s) => s.sceneState);
@@ -19,22 +19,10 @@ export function StarPopupCard() {
   const [coords, setCoords] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [imgReady, setImgReady] = useState(false);
 
-  // Preload & decode all star photos once in universe so hover reveal is instant and silky
+  // Preload & decrypt star photos into in-memory bitmaps once in universe
   useEffect(() => {
     if (sceneState !== 'universe') return;
-    memories.forEach((m) => {
-      if (preloadedUrls.has(m.image)) return;
-      const img = new window.Image();
-      img.src = m.image;
-      const markReady = () => {
-        preloadedUrls.add(m.image);
-      };
-      if (typeof img.decode === 'function') {
-        img.decode().then(markReady).catch(markReady);
-      } else {
-        img.onload = markReady;
-      }
-    });
+    preloadMemories(memories);
   }, [sceneState, memories]);
 
   const activeMemory = hoveredMemoryId ? memories.find((m) => m.id === hoveredMemoryId) ?? null : null;
@@ -65,7 +53,7 @@ export function StarPopupCard() {
     setCoords({ left, top });
 
     if (displayedMemory?.id !== activeMemory.id) {
-      setImgReady(preloadedUrls.has(activeMemory.image));
+      setImgReady(hasCachedBitmap(activeMemory.id));
       setDisplayedMemory(activeMemory);
     }
   }, [activeMemory, hoveredProjection, displayedMemory?.id]);
@@ -95,18 +83,12 @@ export function StarPopupCard() {
       aria-label="Предпросмотр фото"
     >
       <div className="star-popup__frame">
-        <img
+        <ProtectedPhoto
           key={displayedMemory.id}
-          src={displayedMemory.image}
-          alt=""
+          memory={displayedMemory}
+          fit="cover"
           className={`star-popup__image ${imgReady ? 'star-popup__image--ready' : ''}`}
-          loading="eager"
-          decoding="async"
-          draggable={false}
-          onLoad={() => {
-            preloadedUrls.add(displayedMemory.image);
-            setImgReady(true);
-          }}
+          onReady={() => setImgReady(true)}
         />
         <div className="star-popup__scrim" />
 
