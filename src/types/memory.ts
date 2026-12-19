@@ -31,7 +31,7 @@ export interface MemoryItem {
 }
 
 export type SceneState = 'welcome' | 'transitioning' | 'universe';
-export type ActiveSection = 'universe' | 'memories' | 'timeline' | 'letter';
+export type ActiveSection = 'universe' | 'memories' | 'letter';
 
 export interface ScreenProjection {
   x: number;

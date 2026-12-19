@@ -19,7 +19,7 @@ Interactive romantic 3D experience built with React, TypeScript, Three.js (`@rea
 - **UI & Lazy Sections**
   - `src/App.tsx` — Lazy-loads `MemoryModal.tsx` and `SectionDrawer.tsx`.
   - `src/components/ui/` — `WelcomeOverlay.tsx`, `Navigation.tsx`, `StarPopupCard.tsx`, `MemoryModal.tsx`, `SectionDrawer.tsx`.
-  - `src/components/ui/sections/` — Isolated section modules (`MemoriesSection.tsx`, `LetterSection.tsx`, `TimelineSection.tsx`).
+  - `src/components/ui/sections/` — Isolated section modules (`MemoriesSection.tsx`, `LetterSection.tsx`).
 - **Styles (`src/styles/`)**
   - `universe.css` imports `base.css`, `welcome.css`, `navigation.css`, `popup-modal.css`, `sections.css`.
 

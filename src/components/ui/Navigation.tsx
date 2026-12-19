@@ -5,7 +5,6 @@ import {
   Image,
   Menu,
   Mouse,
-  Star,
   Volume2,
   VolumeX,
   X,
@@ -17,7 +16,6 @@ const NAV_ITEMS: { id: ActiveSection; label: string; Icon: typeof Home }[] = [
   { id: 'universe', label: 'Our Universe', Icon: Home },
   { id: 'letter', label: 'Love Letter', Icon: Heart },
   { id: 'memories', label: 'Memories', Icon: Image },
-  { id: 'timeline', label: 'Special Moments', Icon: Star },
 ];
 
 export function Navigation() {
