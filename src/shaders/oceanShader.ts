@@ -131,6 +131,9 @@ export const oceanFragmentShader = /* glsl */ `
   uniform float uSkyWidth;
   uniform float uSkyHeight;
   uniform float uHorizonY;
+  uniform float uReveal;
+  uniform vec4 uStarPositions[12];
+  uniform vec3 uStarColors[12];
 
   varying vec2 vUv;
   varying vec3 vWorldPos;
@@ -164,7 +167,7 @@ export const oceanFragmentShader = /* glsl */ `
   }
 
   // Multi-scale wind-driven capillary & chop heightfield for crisp wet liquid reflections
-  float detailWaveHeight(vec2 xz, float t) {
+  float detailWaveHeight(vec2 xz, float t, float camDist) {
     float freq = 0.52;
     float amp = 0.22;
     float choppy = 3.2;
@@ -173,6 +176,7 @@ export const oceanFragmentShader = /* glsl */ `
     float h = 0.0;
 
     for (int i = 0; i < 5; i++) {
+      if (camDist > 20.0 && i >= 3) break;
       float d = seaOctave((p + vec2(0.12, -0.78) * t) * freq, choppy);
       d += seaOctave((p - vec2(0.18, 0.62) * t) * freq, choppy);
       h += d * amp;
@@ -226,10 +230,13 @@ export const oceanFragmentShader = /* glsl */ `
 
     // Finite-difference gradient of multi-octave Seascape wavelets, scaled smoothly with distance
     float eps = clamp(0.035 + camDist * 0.004, 0.035, 0.22);
-    float hC = detailWaveHeight(vWorldPos.xz, uTime);
-    float hX = detailWaveHeight(vWorldPos.xz + vec2(eps, 0.0), uTime);
-    float hZ = detailWaveHeight(vWorldPos.xz + vec2(0.0, eps), uTime);
-    vec2 detailGrad = vec2(hX - hC, hZ - hC) / eps;
+    float hC = detailWaveHeight(vWorldPos.xz, uTime, camDist);
+    vec2 detailGrad = vec2(0.0);
+    if (vUv.y <= 0.96) {
+      float hX = detailWaveHeight(vWorldPos.xz + vec2(eps, 0.0), uTime, camDist);
+      float hZ = detailWaveHeight(vWorldPos.xz + vec2(0.0, eps), uTime, camDist);
+      detailGrad = vec2(hX - hC, hZ - hC) / eps;
+    }
 
     float detailStrength = mix(0.46, 0.14, smoothstep(8.0, 34.0, camDist)) * smoothstep(1.0, 0.90, vUv.y);
     vec3 N = normalize(vWorldNormal + vec3(-detailGrad.x, 0.0, -detailGrad.y) * detailStrength);
@@ -284,20 +291,40 @@ export const oceanFragmentShader = /* glsl */ `
     color += vec3(0.95, 0.38, 0.32) * min(specMedium, 1.1);
     color += vec3(0.65, 0.22, 0.34) * min(specBroad, 0.45);
 
+    // Interactive memory star shimmering reflection columns across ocean wavelets
+    for (int i = 0; i < 12; i++) {
+      vec4 starData = uStarPositions[i];
+      if (starData.w > 0.001) {
+        vec3 toStar = starData.xyz - vWorldPos;
+        float starDist = length(toStar);
+        vec3 Lstar = toStar / max(starDist, 0.001);
+        vec3 Hstar = normalize(Lstar + V);
+        float ndotlStar = max(dot(N, Lstar) + 0.06, 0.0);
+        float starCrisp = distributionGGX(N, Hstar, 0.085) * fresnel * ndotlStar * 0.24;
+        float starSoft = distributionGGX(N, Hstar, 0.24) * fresnel * ndotlStar * 0.14;
+        float distAtten = exp(-starDist * 0.065) * starData.w;
+        color += uStarColors[i] * min(starCrisp + starSoft, 1.8) * distAtten;
+      }
+    }
+
     // Delicate, lacy filigree seafoam streaks ONLY on sharp breaking crests (zero snow-cap blocks)
-    vec2 foamUv = vWorldPos.xz * vec2(1.4, 2.4) + vec2(0.0, -uTime * 0.75);
-    float laceA = fbm(foamUv * 3.2);
-    float laceB = fbm(foamUv * 8.5 - vec2(uTime * 0.25, uTime * 0.55));
-    float bubbleWeb = smoothstep(0.46, 0.78, laceA * 0.58 + laceB * 0.42);
+    float breakingRidge =
+      smoothstep(0.36, 0.72, vCompression * 0.82 + (hC - 0.18) * 0.95) *
+      vCrestFactor *
+      smoothstep(0.92, 0.55, vUv.y);
+    if (breakingRidge > 0.005) {
+      vec2 foamUv = vWorldPos.xz * vec2(1.4, 2.4) + vec2(0.0, -uTime * 0.75);
+      float laceA = fbm(foamUv * 3.2);
+      float laceB = fbm(foamUv * 8.5 - vec2(uTime * 0.25, uTime * 0.55));
+      float bubbleWeb = smoothstep(0.46, 0.78, laceA * 0.58 + laceB * 0.42);
+      float foamMask = breakingRidge * bubbleWeb;
 
-    float breakingRidge = smoothstep(0.36, 0.72, vCompression * 0.82 + (hC - 0.18) * 0.95) * vCrestFactor;
-    float foamMask = breakingRidge * bubbleWeb * smoothstep(0.92, 0.55, vUv.y);
-
-    // Linear-sRGB twilight-lit seafoam (warm rose-cream in sun path, soft lavender-blue in shadow)
-    vec3 foamShadow = vec3(0.24, 0.22, 0.36);
-    vec3 foamSunlit = vec3(0.88, 0.58, 0.48);
-    vec3 foamCol = mix(foamShadow, foamSunlit, clamp(sunAlign * 0.75 + 0.2, 0.0, 1.0));
-    color = mix(color, foamCol, clamp(foamMask * 0.58, 0.0, 0.62));
+      // Linear-sRGB twilight-lit seafoam (warm rose-cream in sun path, soft lavender-blue in shadow)
+      vec3 foamShadow = vec3(0.24, 0.22, 0.36);
+      vec3 foamSunlit = vec3(0.88, 0.58, 0.48);
+      vec3 foamCol = mix(foamShadow, foamSunlit, clamp(sunAlign * 0.75 + 0.2, 0.0, 1.0));
+      color = mix(color, foamCol, clamp(foamMask * 0.58, 0.0, 0.62));
+    }
 
     // Seamless atmospheric horizon mist locking distant 3D ocean to SkyDome horizon at z = -26
     float horizonMist = smoothstep(0.84, 0.996, vUv.y);
@@ -306,7 +333,7 @@ export const oceanFragmentShader = /* glsl */ `
     color = mix(color, exactHorizonCol, horizonMist * 0.96);
     color = max(color + ditherIGN(gl_FragCoord.xy), vec3(0.0));
 
-    float alpha = smoothstep(1.0, 0.990, vUv.y);
+    float alpha = smoothstep(1.0, 0.990, vUv.y) * clamp(uReveal, 0.0, 1.0);
     gl_FragColor = vec4(color, alpha);
   }
 `;

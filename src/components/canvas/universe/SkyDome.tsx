@@ -44,6 +44,7 @@ export function SkyDome() {
     () => ({
       uTexture: { value: plateTexture },
       uTime: { value: 0 },
+      uReveal: { value: 0 },
       uParallax: { value: new THREE.Vector2(0, 0) },
     }),
     [plateTexture],
@@ -57,24 +58,28 @@ export function SkyDome() {
     return [width, height, 1] as [number, number, number];
   }, [size.width, size.height, camera, isMobile]);
 
-  useFrame(({ clock }) => {
-    if (!matRef.current || document.hidden) return;
+  useFrame(({ clock }, delta) => {
+    const sceneState = useUniverseStore.getState().sceneState;
+    if (!matRef.current || document.hidden || sceneState === 'welcome') return;
+    const dt = Math.min(delta, 0.1);
     const { pointer } = motionState;
     matRef.current.uniforms.uTime.value = clock.getElapsedTime();
+    matRef.current.uniforms.uReveal.value =
+      sceneState === 'universe' ? 1 : motionState.universeReveal;
     const factor = isMobile ? 0.35 : 1.0;
-    matRef.current.uniforms.uParallax.value.lerp(
-      new THREE.Vector2(pointer.x * factor, pointer.y * factor),
-      0.04,
-    );
+    const par = matRef.current.uniforms.uParallax.value as THREE.Vector2;
+    par.x = THREE.MathUtils.damp(par.x, pointer.x * factor, 2.5, dt);
+    par.y = THREE.MathUtils.damp(par.y, pointer.y * factor, 2.5, dt);
   });
 
   return (
-    <mesh position={[0, 1.0, -26]} scale={planeScale} geometry={sharedSkyPlaneGeo}>
+    <mesh position={[0, 1.0, -26]} scale={planeScale} geometry={sharedSkyPlaneGeo} raycast={() => null}>
       <shaderMaterial
         ref={matRef}
         vertexShader={skyVertexShader}
         fragmentShader={skyFragmentShader}
         uniforms={uniforms}
+        transparent
         depthWrite={false}
       />
     </mesh>

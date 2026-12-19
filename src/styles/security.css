@@ -90,6 +90,7 @@ canvas,
 
 html.privacy-shield-active .protected-photo,
 html.privacy-shield-active .memory-modal__media,
+html.privacy-shield-active .memory-modal__story,
 html.privacy-shield-active .star-popup,
 html.privacy-shield-active .memories-grid {
   opacity: 0 !important;

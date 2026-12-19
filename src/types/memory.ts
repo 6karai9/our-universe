@@ -4,10 +4,18 @@ export interface MemoryPosition {
   z: number;
 }
 
+export interface MemoryMeta {
+  title?: string;
+  date?: string;
+  description?: string;
+}
+
 export interface VaultManifestEntry {
   id: string;
   vaultFile: string;
   ivHex: string;
+  metaCipherHex?: string;
+  metaIvHex?: string;
   position?: MemoryPosition;
   size?: number;
   glowColor?: string;
@@ -17,6 +25,8 @@ export interface MemoryItem {
   id: string;
   vaultFile: string;
   ivHex: string;
+  metaCipherHex?: string;
+  metaIvHex?: string;
   position: MemoryPosition;
   size: number;
   glowColor: string;

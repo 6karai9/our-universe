@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Heart, X } from 'lucide-react';
 import { useUniverseStore } from '../../store/useUniverseStore';
-import { hasCachedBitmap, preloadMemories } from '../../utils/photoVault';
+import { hasCachedBitmap, loadMemoryMeta, preloadMemories } from '../../utils/photoVault';
 import { ProtectedPhoto } from './ProtectedPhoto';
-import type { MemoryItem } from '../../types/memory';
+import type { MemoryItem, MemoryMeta } from '../../types/memory';
 
 export function StarPopupCard() {
   const sceneState = useUniverseStore((s) => s.sceneState);
@@ -16,6 +16,7 @@ export function StarPopupCard() {
   const setSelectedMemory = useUniverseStore((s) => s.setSelectedMemory);
 
   const [displayedMemory, setDisplayedMemory] = useState<MemoryItem | null>(null);
+  const [meta, setMeta] = useState<MemoryMeta | null>(null);
   const [coords, setCoords] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   const [imgReady, setImgReady] = useState(false);
 
@@ -24,6 +25,21 @@ export function StarPopupCard() {
     if (sceneState !== 'universe') return;
     preloadMemories(memories);
   }, [sceneState, memories]);
+
+  useEffect(() => {
+    if (!displayedMemory) {
+      setMeta(null);
+      return;
+    }
+    let cancelled = false;
+    setMeta(null);
+    void loadMemoryMeta(displayedMemory).then((loaded) => {
+      if (!cancelled) setMeta(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [displayedMemory]);
 
   const activeMemory = hoveredMemoryId ? memories.find((m) => m.id === hoveredMemoryId) ?? null : null;
   const isOpen = Boolean(
@@ -61,6 +77,8 @@ export function StarPopupCard() {
   if (sceneState !== 'universe' || !displayedMemory) {
     return null;
   }
+
+  const hasCaption = Boolean(meta?.title || meta?.date);
 
   return (
     <div
@@ -105,6 +123,13 @@ export function StarPopupCard() {
         >
           <X size={13} strokeWidth={2} />
         </button>
+
+        {hasCaption && (
+          <div className="star-popup__caption">
+            {meta?.date && <span className="star-popup__date">{meta.date}</span>}
+            {meta?.title && <p className="star-popup__title">{meta.title}</p>}
+          </div>
+        )}
 
         <span className="star-popup__heart" aria-hidden="true">
           <Heart size={16} fill="#FFF5F8" color="#FFF5F8" />

@@ -12,6 +12,9 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 interface RawMemoryMetadata {
   id?: unknown;
   file?: unknown;
+  title?: unknown;
+  date?: unknown;
+  description?: unknown;
   position?: unknown;
   size?: unknown;
   glowColor?: unknown;
@@ -29,6 +32,8 @@ interface VaultRecord {
   vaultFile: string;
   iv: Buffer;
   ivHex: string;
+  metaCipherHex?: string;
+  metaIvHex?: string;
   position?: SanitizedPosition;
   size?: number;
   glowColor?: string;
@@ -60,6 +65,13 @@ function sanitizeGlowColor(color: unknown): string | undefined {
     return color;
   }
   return undefined;
+}
+
+function sanitizeTextField(value: unknown, maxLen: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, maxLen);
 }
 
 function publicFolderManifestPlugin(options: {
@@ -186,12 +198,41 @@ function memoriesVaultPlugin(): Plugin {
           ? meta.id.trim()
           : `memory-${String(index + 1).padStart(3, '0')}`;
 
+      const title = sanitizeTextField(meta?.title, 120);
+      const date = sanitizeTextField(meta?.date, 80);
+      const description = sanitizeTextField(meta?.description, 600);
+
+      let metaCipherHex: string | undefined;
+      let metaIvHex: string | undefined;
+      if (title || date || description) {
+        const metaIv = crypto
+          .createHmac('sha256', buildSalt)
+          .update(`meta-iv:${filename}`)
+          .digest()
+          .subarray(0, 12);
+        const metaPayload = JSON.stringify({
+          ...(title ? { title } : {}),
+          ...(date ? { date } : {}),
+          ...(description ? { description } : {}),
+        });
+        const metaCipher = crypto.createCipheriv('aes-256-gcm', buildKey, metaIv);
+        const metaEncrypted = Buffer.concat([
+          metaCipher.update(Buffer.from(metaPayload, 'utf8')),
+          metaCipher.final(),
+          metaCipher.getAuthTag(),
+        ]);
+        metaCipherHex = metaEncrypted.toString('hex');
+        metaIvHex = metaIv.toString('hex');
+      }
+
       return {
         id: safeId,
         sourcePath: path.join(memoriesDir, filename),
         vaultFile: `${hmacName}.bin`,
         iv,
         ivHex: iv.toString('hex'),
+        metaCipherHex,
+        metaIvHex,
         position: sanitizePosition(meta?.position),
         size: sanitizeSize(meta?.size),
         glowColor: sanitizeGlowColor(meta?.glowColor),
@@ -231,14 +272,26 @@ function memoriesVaultPlugin(): Plugin {
     load(id) {
       if (id !== resolvedVirtualId) return undefined;
       const records = buildVaultRecords();
-      const entries = records.map(({ id: entryId, vaultFile, ivHex, position, size, glowColor }) => ({
-        id: entryId,
-        vaultFile,
-        ivHex,
-        ...(position ? { position } : {}),
-        ...(size !== undefined ? { size } : {}),
-        ...(glowColor ? { glowColor } : {}),
-      }));
+      const entries = records.map(
+        ({
+          id: entryId,
+          vaultFile,
+          ivHex,
+          metaCipherHex,
+          metaIvHex,
+          position,
+          size,
+          glowColor,
+        }) => ({
+          id: entryId,
+          vaultFile,
+          ivHex,
+          ...(metaCipherHex && metaIvHex ? { metaCipherHex, metaIvHex } : {}),
+          ...(position ? { position } : {}),
+          ...(size !== undefined ? { size } : {}),
+          ...(glowColor ? { glowColor } : {}),
+        }),
+      );
       return [
         `export const vaultEntries = ${JSON.stringify(entries)};`,
         `export const vaultKeyShareA = ${JSON.stringify(Array.from(shareA))};`,
@@ -391,7 +444,7 @@ export default defineConfig({
             '@react-three/postprocessing',
             'postprocessing',
           ],
-          vendor: ['react', 'react-dom', 'zustand', 'gsap', 'lucide-react'],
+          vendor: ['react', 'react-dom', 'zustand', 'lucide-react'],
         },
       },
     },

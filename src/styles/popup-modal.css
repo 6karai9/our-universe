@@ -123,6 +123,34 @@
   pointer-events: none;
 }
 
+.star-popup__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 22px 38px 11px 13px;
+  background: linear-gradient(to top, rgba(10, 16, 36, 0.84) 0%, rgba(10, 16, 36, 0.38) 65%, transparent 100%);
+  pointer-events: none;
+}
+
+.star-popup__date {
+  display: block;
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--champagne);
+  margin-bottom: 2px;
+}
+
+.star-popup__title {
+  font-family: var(--font-serif);
+  font-size: 1.02rem;
+  line-height: 1.2;
+  color: var(--pearl);
+  text-shadow: 0 1px 8px rgba(8, 12, 28, 0.65);
+}
+
 /* ==================== EXPANDED MEMORY MODAL ==================== */
 .memory-modal-backdrop {
   position: fixed;
@@ -135,13 +163,21 @@
   place-items: center;
   padding: 24px;
   animation: fadeOnly 0.28s ease;
+  transition: opacity 0.18s ease;
+}
+
+.memory-modal-backdrop--closing {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .memory-modal {
   position: relative;
   width: fit-content;
   max-width: min(880px, 92vw);
-  max-height: 88vh;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   border-radius: 22px;
   overflow: hidden;
   border: 1px solid rgba(255, 245, 248, 0.26);
@@ -150,6 +186,12 @@
     0 0 60px rgba(185, 161, 213, 0.24),
     0 30px 80px rgba(6, 10, 24, 0.78);
   animation: fadeScaleIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.memory-modal--closing {
+  opacity: 0;
+  transform: scale(0.96);
 }
 
 .memory-modal__media {
@@ -157,6 +199,7 @@
   display: grid;
   place-items: center;
   background: #0b1228;
+  touch-action: pan-y;
 }
 
 .memory-modal__img {
@@ -243,6 +286,43 @@
 
 .memory-modal__nav--next {
   right: 14px;
+}
+
+.memory-modal__story {
+  padding: 14px 20px 16px;
+  border-top: 1px solid rgba(255, 245, 248, 0.12);
+  background: rgba(16, 26, 56, 0.76);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.memory-modal__story-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.memory-modal__story-title {
+  font-family: var(--font-serif);
+  font-size: 1.24rem;
+  font-weight: 500;
+  color: var(--pearl);
+}
+
+.memory-modal__story-date {
+  font-size: 0.74rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.memory-modal__story-desc {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: rgba(255, 245, 248, 0.82);
 }
 
 @media (max-width: 640px) {

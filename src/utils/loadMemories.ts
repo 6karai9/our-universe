@@ -59,6 +59,9 @@ export function loadMemories(): MemoryItem[] {
       id: entry.id,
       vaultFile: entry.vaultFile,
       ivHex: entry.ivHex,
+      ...(entry.metaCipherHex && entry.metaIvHex
+        ? { metaCipherHex: entry.metaCipherHex, metaIvHex: entry.metaIvHex }
+        : {}),
       position,
       size,
       glowColor,

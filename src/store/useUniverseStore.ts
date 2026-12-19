@@ -1,12 +1,15 @@
 import { create } from 'zustand';
+import * as THREE from 'three';
 import type { ActiveSection, MemoryItem, SceneState, ScreenProjection } from '../types/memory';
 import { loadMemories } from '../utils/loadMemories';
+import { motionState } from '../utils/motionState';
 import { soundEngine } from '../utils/soundEngine';
 
 interface UniverseStore {
   sceneState: SceneState;
   activeSection: ActiveSection;
   memories: MemoryItem[];
+  viewedMemoryIds: string[];
   hoveredMemoryId: string | null;
   hoveredProjection: ScreenProjection | null;
   isPopupHovered: boolean;
@@ -28,6 +31,7 @@ interface UniverseStore {
   setPopupHovered: (hovered: boolean) => void;
   setSelectedMemory: (id: string | null) => void;
   navigateSelectedMemory: (direction: 'prev' | 'next') => void;
+  focusStar: (id: string) => void;
   toggleSound: () => void;
   setMenuOpen: (open: boolean) => void;
   setIsMobile: (mobile: boolean) => void;
@@ -37,6 +41,7 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
   sceneState: 'welcome',
   activeSection: 'universe',
   memories: loadMemories(),
+  viewedMemoryIds: [],
   hoveredMemoryId: null,
   hoveredProjection: null,
   isPopupHovered: false,
@@ -100,14 +105,19 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
       } else if (!selectedMemoryId && state.selectedMemoryId) {
         soundEngine.playSfx('close');
       }
+      const viewedMemoryIds =
+        selectedMemoryId && !state.viewedMemoryIds.includes(selectedMemoryId)
+          ? [...state.viewedMemoryIds, selectedMemoryId]
+          : state.viewedMemoryIds;
       return {
         selectedMemoryId,
+        viewedMemoryIds,
         hoveredMemoryId: selectedMemoryId ? null : state.hoveredMemoryId,
       };
     }),
 
   navigateSelectedMemory: (direction) => {
-    const { memories, selectedMemoryId } = get();
+    const { memories, selectedMemoryId, viewedMemoryIds } = get();
     if (!memories.length || !selectedMemoryId) return;
     const currentIndex = memories.findIndex((m) => m.id === selectedMemoryId);
     if (currentIndex === -1) return;
@@ -116,7 +126,26 @@ export const useUniverseStore = create<UniverseStore>((set, get) => ({
       direction === 'next'
         ? (currentIndex + 1) % memories.length
         : (currentIndex - 1 + memories.length) % memories.length;
-    set({ selectedMemoryId: memories[nextIndex].id });
+    const nextId = memories[nextIndex].id;
+    const nextViewed = viewedMemoryIds.includes(nextId)
+      ? viewedMemoryIds
+      : [...viewedMemoryIds, nextId];
+    set({ selectedMemoryId: nextId, viewedMemoryIds: nextViewed });
+  },
+
+  focusStar: (id) => {
+    const mem = get().memories.find((m) => m.id === id);
+    if (!mem) return;
+    motionState.focusTarget.active = true;
+    motionState.focusTarget.x = THREE.MathUtils.clamp(mem.position.x / 7, -1, 1);
+    motionState.focusTarget.y = THREE.MathUtils.clamp((mem.position.y - 2.6) / 3, -1, 1);
+    soundEngine.playSfx('click');
+    set({
+      activeSection: 'universe',
+      menuOpen: false,
+      selectedMemoryId: null,
+      hoveredMemoryId: id,
+    });
   },
 
   toggleSound: () => {

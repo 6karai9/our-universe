@@ -29,6 +29,8 @@ const bgStarsVertex = /* glsl */ `
 `;
 
 const bgStarsFragment = /* glsl */ `
+  uniform float uReveal;
+
   varying vec3 vColor;
   varying float vAlpha;
 
@@ -44,7 +46,7 @@ const bgStarsFragment = /* glsl */ `
                     + exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 6.0);
     float glow = (core + crossHint * 0.35) * edgeMask;
 
-    gl_FragColor = vec4(vColor, glow * vAlpha * 0.85);
+    gl_FragColor = vec4(vColor, glow * vAlpha * 0.85 * clamp(uReveal, 0.0, 1.0));
   }
 `;
 
@@ -95,29 +97,34 @@ function StarStratum({ count, zRange, parallaxMultiplier, sizeRange }: StarStrat
   const uniforms = useMemo(
     () => ({
       uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2.5) },
+      uReveal: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
     }),
     [],
   );
 
-  useFrame(({ clock, gl }) => {
-    if (document.hidden) return;
+  useFrame(({ clock, gl }, delta) => {
+    const sceneState = useUniverseStore.getState().sceneState;
+    if (document.hidden || sceneState === 'welcome') return;
+    const dt = Math.min(delta, 0.1);
     const { pointer, scrollOffset } = motionState;
     if (matRef.current) {
       matRef.current.uniforms.uTime.value = clock.getElapsedTime();
+      matRef.current.uniforms.uReveal.value =
+        sceneState === 'universe' ? 1 : motionState.universeReveal;
       matRef.current.uniforms.uPixelRatio.value = gl.getPixelRatio();
     }
     if (pointsRef.current) {
       const mobileScale = isMobile ? 0.35 : 1.0;
       const targetX = -pointer.x * parallaxMultiplier * mobileScale;
       const targetY = -pointer.y * parallaxMultiplier * 0.55 * mobileScale + scrollOffset * parallaxMultiplier * 0.25;
-      pointsRef.current.position.x = THREE.MathUtils.lerp(pointsRef.current.position.x, targetX, 0.045);
-      pointsRef.current.position.y = THREE.MathUtils.lerp(pointsRef.current.position.y, targetY, 0.045);
+      pointsRef.current.position.x = THREE.MathUtils.damp(pointsRef.current.position.x, targetX, 2.8, dt);
+      pointsRef.current.position.y = THREE.MathUtils.damp(pointsRef.current.position.y, targetY, 2.8, dt);
     }
   });
 
   return (
-    <points ref={pointsRef}>
+    <points ref={pointsRef} raycast={() => null}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" count={count} array={positions} itemSize={3} />
         <bufferAttribute attach="attributes-aSize" count={count} array={sizes} itemSize={1} />

@@ -53,6 +53,13 @@ export function Ocean() {
       uCamZ: { value: sceneMetrics.camZ },
       uAspect: { value: sceneMetrics.aspect },
       uTanHalfFov: { value: sceneMetrics.tanHalfFov },
+      uReveal: { value: 0 },
+      uStarPositions: {
+        value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 10, -10, 0)),
+      },
+      uStarColors: {
+        value: Array.from({ length: 12 }, () => new THREE.Color()),
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [skyTexture],
@@ -69,27 +76,38 @@ export function Ocean() {
     mat.uniforms.uTanHalfFov.value = sceneMetrics.tanHalfFov;
   }, [sceneMetrics]);
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     const mat = matRef.current;
-    if (!mat || document.hidden) return;
+    const sceneState = useUniverseStore.getState().sceneState;
+    if (!mat || document.hidden || sceneState === 'welcome') return;
+    const dt = Math.min(delta, 0.1);
     const { pointer } = motionState;
     mat.uniforms.uTime.value = clock.getElapsedTime();
+    mat.uniforms.uReveal.value = sceneState === 'universe' ? 1 : motionState.universeReveal;
 
     const ptr = mat.uniforms.uPointer.value as THREE.Vector2;
-    ptr.x = THREE.MathUtils.lerp(ptr.x, pointer.x, 0.06);
-    ptr.y = THREE.MathUtils.lerp(ptr.y, pointer.y, 0.06);
+    ptr.x = THREE.MathUtils.damp(ptr.x, pointer.x, 3.8, dt);
+    ptr.y = THREE.MathUtils.damp(ptr.y, pointer.y, 3.8, dt);
 
     const pScale = isMobile ? 0.35 : 1.0;
     const par = mat.uniforms.uParallax.value as THREE.Vector2;
-    par.x = THREE.MathUtils.lerp(par.x, pointer.x * pScale, 0.04);
-    par.y = THREE.MathUtils.lerp(par.y, pointer.y * pScale, 0.04);
+    par.x = THREE.MathUtils.damp(par.x, pointer.x * pScale, 2.6, dt);
+    par.y = THREE.MathUtils.damp(par.y, pointer.y * pScale, 2.6, dt);
+
+    const starPosArr = mat.uniforms.uStarPositions.value as THREE.Vector4[];
+    const starColArr = mat.uniforms.uStarColors.value as THREE.Color[];
+    for (let i = 0; i < 12; i += 1) {
+      const slot = motionState.starLights[i];
+      starPosArr[i].set(slot.x, slot.y, slot.z, slot.intensity);
+      starColArr[i].setRGB(slot.r, slot.g, slot.b);
+    }
   });
 
-  const segmentsX = isMobile ? 136 : 240;
-  const segmentsY = isMobile ? 96 : 170;
+  const segmentsX = isMobile ? 112 : 176;
+  const segmentsY = isMobile ? 80 : 124;
 
   return (
-    <mesh frustumCulled={false}>
+    <mesh frustumCulled={false} raycast={() => null}>
       <planeGeometry args={[1, 1, segmentsX, segmentsY]} />
       <shaderMaterial
         ref={matRef}

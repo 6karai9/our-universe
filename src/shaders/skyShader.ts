@@ -10,6 +10,7 @@ export const skyVertexShader = /* glsl */ `
 export const skyFragmentShader = /* glsl */ `
   uniform sampler2D uTexture;
   uniform float uTime;
+  uniform float uReveal;
   uniform vec2 uParallax;
 
   varying vec2 vUv;
@@ -62,6 +63,6 @@ export const skyFragmentShader = /* glsl */ `
     col += vec3(1.0, 0.84, 0.72) * exp(-sunDist * 4.6) * 0.14 * sunPulse;
 
     col = max(col + ditherIGN(gl_FragCoord.xy), vec3(0.0));
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, clamp(uReveal, 0.0, 1.0));
   }
 `;

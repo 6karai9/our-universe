@@ -1,10 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import {
-  ChevronDown,
   Heart,
   Home,
   Image,
   Menu,
-  Mouse,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -24,15 +24,59 @@ export function Navigation() {
   const soundEnabled = useUniverseStore((s) => s.soundEnabled);
   const menuOpen = useUniverseStore((s) => s.menuOpen);
   const memories = useUniverseStore((s) => s.memories);
+  const viewedMemoryIds = useUniverseStore((s) => s.viewedMemoryIds);
+  const isMobile = useUniverseStore((s) => s.isMobile);
   const setActiveSection = useUniverseStore((s) => s.setActiveSection);
   const toggleSound = useUniverseStore((s) => s.toggleSound);
   const setMenuOpen = useUniverseStore((s) => s.setMenuOpen);
 
+  const menuRef = useRef<HTMLElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const [onboardingActive, setOnboardingActive] = useState(true);
+
+  useEffect(() => {
+    if (sceneState !== 'universe') {
+      setOnboardingActive(true);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setOnboardingActive(false);
+    }, 6500);
+    return () => window.clearTimeout(timer);
+  }, [sceneState]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (menuRef.current?.contains(target) || menuBtnRef.current?.contains(target)) {
+        return;
+      }
+      setMenuOpen(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [menuOpen, setMenuOpen]);
+
   if (sceneState !== 'universe') return null;
+
+  const allViewed = memories.length > 0 && viewedMemoryIds.length >= memories.length;
+  const showOnboarding = onboardingActive && viewedMemoryIds.length === 0;
 
   return (
     <>
-      {/* Top-right borderless sound & menu controls matching Reference 1 */}
       <header className="top-bar">
         <div className="top-controls">
           <button
@@ -46,19 +90,20 @@ export function Navigation() {
           </button>
 
           <button
+            ref={menuBtnRef}
             type="button"
             className="icon-btn"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Меню разделов"
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={20} strokeWidth={1.5} /> : <Menu size={20} strokeWidth={1.5} />}
           </button>
         </div>
       </header>
 
-      {/* Compact menu dropdown */}
       {menuOpen && (
-        <nav className="compact-menu" aria-label="Разделы сайта">
+        <nav ref={menuRef} className="compact-menu" aria-label="Разделы сайта">
           <div className="compact-menu__brand">OUR UNIVERSE</div>
           {NAV_ITEMS.map(({ id, label, Icon }) => (
             <button
@@ -72,12 +117,11 @@ export function Navigation() {
             </button>
           ))}
           <div className="compact-menu__hint">
-            Звёзд с фото: <strong>{memories.length}</strong>
+            Открыто звёзд: <strong>{viewedMemoryIds.length}</strong> / {memories.length}
           </div>
         </nav>
       )}
 
-      {/* Left vertical floating icon dock matching Reference 1 */}
       <aside className="side-dock" aria-label="Навигация">
         <span className="side-dock__line" />
         {NAV_ITEMS.map(({ id, label, Icon }) => (
@@ -94,11 +138,21 @@ export function Navigation() {
         ))}
       </aside>
 
-      {/* Bottom subtle mouse scroll hint */}
-      {activeSection === 'universe' && (
-        <div className="bottom-hint" aria-hidden="true">
-          <Mouse size={18} strokeWidth={1.4} />
-          <ChevronDown size={14} strokeWidth={1.5} className="bottom-hint__chevron" />
+      {activeSection === 'universe' && memories.length > 0 && (
+        <div
+          className={`bottom-status-pill ${allViewed ? 'bottom-status-pill--complete' : ''}`}
+          aria-live="polite"
+        >
+          <Sparkles size={13} strokeWidth={1.6} />
+          <span>
+            {showOnboarding
+              ? isMobile
+                ? 'Коснитесь сияющей звезды'
+                : 'Наведите на сияющую звезду'
+              : allViewed
+                ? 'Все созвездия открыты'
+                : `Открыто ${viewedMemoryIds.length} из ${memories.length}`}
+          </span>
         </div>
       )}
     </>

@@ -201,11 +201,61 @@ class SoundEngine {
 
     noise.connect(oceanFilter);
     oceanFilter.connect(oceanGain);
-    oceanGain.connect(master);
+
+    if (typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      const panLfo = ctx.createOscillator();
+      panLfo.type = 'sine';
+      panLfo.frequency.value = 0.055;
+      const panDepth = ctx.createGain();
+      panDepth.gain.value = 0.24;
+      panLfo.connect(panDepth);
+      panDepth.connect(panner.pan);
+      oceanGain.connect(panner);
+      panner.connect(master);
+      panLfo.start();
+      this.nodes.push(panner, panLfo, panDepth);
+    } else {
+      oceanGain.connect(master);
+    }
 
     noise.start();
     waveLfo.start();
     this.nodes.push(noise, waveLfo, oceanFilter, oceanGain, waveLfoGain);
+
+    // Warm, ultra-gentle harmonic ambient pad (Fmaj9)
+    const padFilter = ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.value = 380;
+    padFilter.Q.value = 0.5;
+
+    const padGain = ctx.createGain();
+    padGain.gain.value = 0.016;
+
+    const padLfo = ctx.createOscillator();
+    padLfo.type = 'sine';
+    padLfo.frequency.value = 0.07;
+    const padLfoGain = ctx.createGain();
+    padLfoGain.gain.value = 0.006;
+    padLfo.connect(padLfoGain);
+    padLfoGain.connect(padGain.gain);
+
+    padFilter.connect(padGain);
+    padGain.connect(master);
+
+    const chordFreqs = [174.61, 261.63, 329.63, 392.0];
+    chordFreqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.value = freq;
+      osc.detune.value = (idx - 1.5) * 4.5;
+      osc.connect(padFilter);
+      osc.start();
+      this.nodes.push(osc);
+    });
+
+    padLfo.start();
+    this.nodes.push(padFilter, padGain, padLfo, padLfoGain);
   }
 
   private stopAmbientFallback(): void {

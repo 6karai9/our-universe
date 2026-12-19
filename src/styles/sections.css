@@ -9,6 +9,12 @@
   place-items: center;
   padding: 24px;
   animation: fadeOnly 0.28s ease;
+  transition: opacity 0.18s ease;
+}
+
+.section-backdrop--closing {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .section-panel {
@@ -21,6 +27,13 @@
   border: 1px solid rgba(255, 245, 248, 0.18);
   background: linear-gradient(155deg, rgba(23, 38, 77, 0.86), rgba(16, 26, 56, 0.94));
   box-shadow: 0 24px 64px rgba(8, 12, 28, 0.65);
+  animation: fadeScaleIn 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.section-panel--closing {
+  opacity: 0;
+  transform: scale(0.97);
 }
 
 .section-panel__close {
@@ -81,15 +94,28 @@
   overflow: hidden;
   border: 1px solid rgba(255, 245, 248, 0.22);
   background: #0d1530;
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
-  transition: transform 0.26s ease, box-shadow 0.26s ease;
+  transition: transform 0.26s ease, box-shadow 0.26s ease, border-color 0.26s ease;
+}
+
+.memories-grid__card--viewed {
+  border-color: rgba(255, 214, 181, 0.48);
 }
 
 .memories-grid__card:hover {
   transform: translateY(-3px);
   box-shadow: 0 0 24px rgba(241, 182, 208, 0.3);
+}
+
+.memories-grid__open {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: block;
+  text-align: left;
 }
 
 .memories-grid__card .protected-photo {
@@ -101,6 +127,58 @@
 
 .memories-grid__card:hover .protected-photo {
   transform: scale(1.04);
+}
+
+.memories-grid__caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 20px 12px 10px;
+  background: linear-gradient(to top, rgba(10, 16, 36, 0.86) 0%, transparent 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.memories-grid__date {
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--champagne);
+}
+
+.memories-grid__title {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  color: var(--pearl);
+}
+
+.memories-grid__locate {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 245, 248, 0.28);
+  background: rgba(16, 26, 56, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--champagne);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.memories-grid__locate:hover {
+  transform: scale(1.08);
+  background: rgba(241, 182, 208, 0.28);
+  border-color: var(--champagne);
 }
 
 .letter-paper {
